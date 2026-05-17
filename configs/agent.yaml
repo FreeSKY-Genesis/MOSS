@@ -1,0 +1,32 @@
+agent:
+  enabled: true
+  # simple_chat = 旧链路直接 LLM；planner = 启用 Planner/Executor/Memory。
+  mode: "planner"
+
+style:
+  # 可选：brief / balanced / detailed
+  response_length: "balanced"
+  # 可选：low / medium / high
+  proactive_level: "low"
+
+memory:
+  enabled: true
+  # 本地 JSONL 记忆文件。只写用户明确要求记住的事实/偏好。
+  path: "data/memory/memory.jsonl"
+
+tools:
+  note:
+    path: "data/memory/notes.jsonl"
+
+  reminder:
+    path: "data/memory/reminders.jsonl"
+
+  weather:
+    # disabled 时不请求网络，只返回 not_configured。
+    provider: "disabled"
+    timeout_sec: 10
+
+  web_search:
+    # disabled 时不请求网络，只返回 not_configured。
+    provider: "disabled"
+    timeout_sec: 10

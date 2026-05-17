@@ -1,0 +1,2 @@
+class StreamingSTTClient:
+    pass

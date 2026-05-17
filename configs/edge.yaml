@@ -1,0 +1,3 @@
+edge:
+  device: "Orange Pi Zero 3"
+  enabled: false

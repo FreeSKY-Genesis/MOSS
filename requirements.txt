@@ -1,0 +1,14 @@
+pyyaml>=6.0.1
+requests>=2.31.0
+sounddevice>=0.4.6
+soundfile>=0.12.1
+numpy>=1.24.0
+pyttsx3>=2.90
+
+# 第二阶段：自动 STT
+faster-whisper>=1.0.0
+
+# 第三阶段：摄像头和图片压缩。真实硬件使用 opencv；图片缩放/压缩使用 Pillow。
+opencv-python>=4.9.0
+Pillow>=10.0.0
+pytest

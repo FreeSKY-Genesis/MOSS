@@ -1,0 +1,22 @@
+rewards:
+  enabled: true
+  reward_log_path: "data/logs/rewards/rewards.jsonl"
+
+  weights:
+    turn_success: 1.0
+    tool_success: 0.4
+    tool_failure: -0.5
+    error: -1.0
+    latency_penalty_per_second: -0.03
+    memory_used: 0.1
+
+bandit:
+  enabled: true
+  policy_path: "data/memory/policies/style_bandit.json"
+  epsilon: 0.1
+  min_count_before_explore: 2
+  default_arm: "balanced"
+  arms:
+    - "brief"
+    - "balanced"
+    - "detailed"

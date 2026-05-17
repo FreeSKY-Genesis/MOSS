@@ -1,0 +1,65 @@
+from moss.agent.executor import ToolExecutor
+from moss.agent.planner import PlanDecision
+from moss.agent.tools.base import Tool
+from moss.agent.tools.registry import ToolRegistry
+
+
+class EchoTool(Tool):
+    name = "echo"
+
+    def run(self, **kwargs):
+        return {"echo": kwargs["text"]}
+
+
+class ConfirmTool(Tool):
+    name = "confirm"
+    requires_confirmation = True
+
+    def run(self, **kwargs):
+        return {"ok": True}
+
+
+def test_executor_returns_success_result():
+    executor = ToolExecutor(ToolRegistry([EchoTool()]))
+
+    result = executor.execute(
+        PlanDecision(
+            decision_type="tool_call",
+            intent_type="test",
+            tool_name="echo",
+            tool_args={"text": "hi"},
+        )
+    )
+
+    assert result.success is True
+    assert result.result == {"echo": "hi"}
+
+
+def test_executor_converts_missing_tool_to_structured_error():
+    executor = ToolExecutor(ToolRegistry())
+
+    result = executor.execute(
+        PlanDecision(
+            decision_type="tool_call",
+            intent_type="test",
+            tool_name="missing",
+        )
+    )
+
+    assert result.success is False
+    assert result.error_type == "tool_not_found"
+
+
+def test_executor_requires_confirmation_for_confirmed_tools():
+    executor = ToolExecutor(ToolRegistry([ConfirmTool()]))
+
+    result = executor.execute(
+        PlanDecision(
+            decision_type="tool_call",
+            intent_type="test",
+            tool_name="confirm",
+        )
+    )
+
+    assert result.success is False
+    assert result.error_type == "confirmation_required"

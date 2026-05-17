@@ -1,0 +1,95 @@
+recorder:
+  sample_rate: 16000
+  channels: 1
+  dtype: "int16"
+
+  # fixed 模式使用
+  fixed_seconds: 5
+
+player:
+  enabled: true
+  playback_chunk_ms: 80
+
+vad:
+  # 能量阈值 VAD，第二阶段先用这个，简单稳定
+  threshold: 0.012
+
+  # 每次处理多少毫秒音频
+  chunk_ms: 30
+
+  # 连续多少毫秒超过阈值，认为用户开始说话
+  min_speech_ms: 180
+
+  # 连续多少毫秒低于阈值，认为用户说完
+  silence_ms: 300
+
+  # 检测到开始说话前，保留一点前置音频，避免吞字
+  pre_roll_ms: 300
+
+  # 单次最长录音时间
+  max_record_seconds: 20
+
+  # 等待用户开口的最长时间
+  max_wait_seconds: 30
+
+interrupt_vad:
+  # 播放时的打断检测阈值要高一点，否则 TTS 外放可能被麦克风听到造成误打断
+  threshold: 0.04
+  chunk_ms: 50
+  min_speech_ms: 200
+  silence_ms: 500
+  pre_roll_ms: 0
+  max_record_seconds: 3
+  max_wait_seconds: 3
+
+wakeword_vad:
+  # 唤醒词只需要短音频；阈值按麦克风环境调，太低会误触发，太高会听不到 moss。
+  threshold: 0.012
+  chunk_ms: 30
+  min_speech_ms: 120
+  silence_ms: 500
+  pre_roll_ms: 200
+  max_record_seconds: 3
+  max_wait_seconds: 30
+
+wakeword:
+  # 当前用麦克风录制短音频 + STT 转写来识别唤醒词 moss。
+  # 这还不是常开低功耗 wake word 模型，板端实测后再替换。
+  enabled: true
+
+  # voice = 语音唤醒；keyboard 仅保留为显式调试模式。
+  mode: "voice"
+  keyword: "moss"
+  case_sensitive: false
+  aliases:
+    - "莫斯"
+    - "摩斯"
+    - "m os"
+    - "mos"
+
+stt:
+  # 第二阶段推荐 faster_whisper
+  # 如果安装/模型下载有问题，先改成 manual
+  backend: "faster_whisper"
+
+  faster_whisper:
+    # tiny 延迟低但容易错字；Mac 开发阶段建议 small，更准但更慢。
+    # 如果延迟不可接受，可改回 tiny 或 base。
+    model_size: "small"
+    device: "cpu"
+    compute_type: "int8"
+    language: "zh"
+    # 提示模型输出简体中文。
+    initial_prompt: "请使用简体中文转写。"
+    # 将常见繁体结果归一化为简体，避免 STT 输出繁体中文。
+    normalize_simplified: true
+
+tts:
+  # 可选：macos_say / pyttsx3_file / pyttsx3_say / manual
+  backend: "macos_say"
+
+  # macOS 中文普通话 voice；不同机器可用 voice 不同，可用 check_tts.py 或 pyttsx3 枚举确认
+  voice_name: "Tingting"
+  voice_id: "com.apple.voice.compact.zh-CN.Tingting"
+  rate: 145
+  volume: 1.0

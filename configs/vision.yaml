@@ -1,0 +1,43 @@
+vision:
+  enabled: true
+  cache_dir: "data/cache/image"
+
+  camera:
+    # fake = 生成一张测试图片；opencv = 使用 USB 摄像头。
+    backend: "opencv"
+    device_index: 0
+    warmup_frames: 3
+
+  image_preprocess:
+    # 真实摄像头建议使用 pillow，否则原始 PNG 可能超过 VLM 上传大小限制。
+    # copy 只适合 fake camera 或调试，不会压缩。
+    backend: "pillow"
+    max_width: 1024
+    max_height: 768
+    jpeg_quality: 80
+    output_format: "jpeg"
+    max_bytes: 1500000
+
+  trigger:
+    enabled: true
+    keywords:
+      - "看看"
+      - "看一下"
+      - "看下"
+      - "看一眼"
+      - "拍一下"
+      - "摄像头"
+      - "这是什么"
+      - "前面有什么"
+
+  vlm:
+    # fake / chat_completions / disabled
+    # chat_completions 表示使用多模态 chat/completions 协议，不限定模型厂商。
+    backend: "chat_completions"
+    fake_response: "这是 fake VLM 返回的画面描述。"
+    base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+    api_key_env: "DASHSCOPE_API_KEY"
+    chat_endpoint: "/chat/completions"
+    model: "qwen-vl-plus"
+    timeout_sec: 60
+    max_tokens: 512

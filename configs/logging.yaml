@@ -1,0 +1,10 @@
+logging:
+  enabled: true
+  level: "INFO"
+  schema_version: "1.0"
+  event_log_dir: "data/logs/events"
+  turn_log_path: "data/logs/events/turns.jsonl"
+  tool_log_path: "data/logs/events/tools.jsonl"
+  reward_log_path: "data/logs/rewards/rewards.jsonl"
+  redact_text: true
+  max_text_chars: 500

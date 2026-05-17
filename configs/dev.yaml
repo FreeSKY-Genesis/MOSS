@@ -1,0 +1,21 @@
+app:
+  name: "MOSS"
+  mode: "dev"
+  language: "zh-CN"
+
+paths:
+  input_wav: "data/cache/audio/input.wav"
+  wake_wav: "data/cache/audio/wake.wav"
+  tts_wav: "data/cache/tts/reply.wav"
+  sqlite_db: "data/db/moss.sqlite3"
+
+runtime:
+  max_turns: 8
+
+  # 第二阶段：
+  # fixed = 固定录音
+  # vad = VAD 自动判断说话起止
+  listen_mode: "vad"
+
+  # true 时：MOSS 播放 TTS 时，如果检测到用户说话或用户按回车，会尝试打断播放
+  interrupt_enabled: true

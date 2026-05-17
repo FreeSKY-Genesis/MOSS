@@ -1,0 +1,32 @@
+llm:
+  # 可选：qwen / openai / chatgpt
+  provider: "qwen"
+  # Qwen 默认使用 qwen-plus；使用 OpenAI provider 时可改为 "gpt-5.5"。
+  model: "qwen-plus"
+  temperature: 0.3
+  max_tokens: 1024
+  timeout_sec: 60
+
+qwen:
+  base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
+  api_key_env: "DASHSCOPE_API_KEY"
+  chat_endpoint: "/chat/completions"
+
+deepseek:
+  enabled: false
+  base_url: "https://api.deepseek.com"
+  api_key_env: "DEEPSEEK_API_KEY"
+  chat_endpoint: "/chat/completions"
+
+openai:
+  # OpenAI Responses API。密钥只放 .env：OPENAI_API_KEY=...
+  base_url: "https://api.openai.com/v1"
+  api_key_env: "OPENAI_API_KEY"
+  responses_endpoint: "/responses"
+  model: "gpt-5.5"
+  # 低延迟优先：GPT-5.1+ 推荐 none；如果模型不支持 none，再改成 minimal。
+  reasoning_effort: "none"
+  # 低延迟优先：减少输出长度。
+  text_verbosity: "low"
+  # 部分推理模型不接受 temperature，默认不发送；如确认模型支持可改为 true。
+  temperature_supported: false
