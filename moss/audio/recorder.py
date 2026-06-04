@@ -133,7 +133,6 @@ class AudioRecorder:
                         print("[Recorder] 检测到语音，开始录音。")
 
                         recorded_chunks.extend(list(pre_roll_buffer))
-                        recorded_chunks.append(chunk)
 
                 else:
                     recorded_chunks.append(chunk)

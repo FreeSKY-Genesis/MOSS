@@ -23,6 +23,7 @@ class NoteTool(Tool):
         "required": ["content"],
     }
     has_side_effects: bool = True
+    requires_confirmation: bool = True
 
     def __init__(self, notes_path: Path):
         super().__init__(notes_path=Path(notes_path))

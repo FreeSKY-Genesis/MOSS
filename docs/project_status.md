@@ -4,7 +4,7 @@
 
 ## 总体结论
 
-当前项目已经完成语音主链路验证：录音 -> STT -> LLM -> TTS/播放。这证明最小 I/O 闭环成立。用户已在本地机器验证感知增强。视觉、Agent 工具系统、记忆系统已经有基础框架实现。Agent 层已新增 LangGraph 运行时、LangChain runnable 规划器、LangChain 记忆抽取器、LangChain BaseTool 工具协议和 LangGraph ToolNode 执行器；默认行为/工具/视觉判断不再使用关键词规则。LangGraph 单元测试和 fake LLM 冒烟检查已跑通，真实语音长链路仍需验收。Mac 端日志、SQLite 初始化、可解释奖励、上下文 Bandit 多策略、显式反馈奖励、DPO 偏好对导出、端侧模型产物登记表和训练后流程清单导出已落地。真实 VLM、本地/端侧大模型效果、外部网络工具、长期运行和策略收益仍需验收。板端部署和边缘健康检查暂不实现。
+当前项目已经完成语音主链路验证：录音 -> STT -> LLM -> TTS/播放。这证明最小 I/O 闭环成立。用户已在本地机器验证感知增强。视觉、Agent 工具系统、记忆系统已经有基础框架实现。Agent 层已新增 LangGraph 运行时、LangChain runnable 规划器、LangChain 记忆抽取器、LangChain BaseTool 工具协议和 LangGraph ToolNode 执行器；默认行为/工具/视觉判断不再使用关键词规则。LangGraph 单元测试和 fake LLM 冒烟检查已跑通，真实语音长链路仍需验收。Mac 端日志、SQLite 初始化、可解释奖励、上下文 Bandit 多策略、显式反馈奖励、DPO 偏好对导出、端侧模型产物登记表和训练后流程清单导出已落地。副作用工具确认、外部查询 provider、记忆覆盖/删除和 VAD chunk 回归测试已补齐。真实 VLM、本地/端侧大模型效果、外部网络服务、长期运行和策略收益仍需验收。板端部署和边缘健康检查暂不实现。
 
 ## 已实现能力
 
@@ -14,7 +14,7 @@
 | 应用入口 | `moss/app.py` | 包装 `run_dev()`，可作为包入口。 |
 | 主循环编排 | `moss/main.py` | 同步式语音对话循环，串联录音、STT、LLM、TTS、播放。 |
 | 固定录音 | `moss/audio/recorder.py` | `record_to_file()` 使用 sounddevice 录制 WAV。 |
-| VAD 录音 | `moss/audio/recorder.py` | `record_until_silence()` 已实现，但需要修复触发 chunk 重复问题并实测。 |
+| VAD 录音 | `moss/audio/recorder.py` | `record_until_silence()` 已实现，触发 chunk 重复问题已修复并有 fake InputStream 回归测试；仍需真机实测。 |
 | 音频播放 | `moss/audio/player.py` | 支持完整播放 WAV。 |
 | 可打断播放 | `moss/audio/player.py` | 支持分块播放并检测 stop_event，仍需实测。 |
 | 手动播报打断 | `moss/audio/interrupt.py` | 播放期间可按回车设置 stop_event，终端表现仍需实测。 |
@@ -40,10 +40,11 @@
 | LLM 规划器 | `moss/agent/llm_planner.py` | 通过 LangChain runnable 输出结构化 `PlanDecision`。 |
 | LLM 记忆抽取器 | `moss/agent/memory_extractor.py` | 通过 LangChain runnable 判断是否写入长期事实/偏好。 |
 | Agent 旧规划器 | `moss/agent/planner.py` | 旧关键词规则规划器，仅手动离线调试。 |
-| Agent 执行器 | `moss/agent/executor.py` | 通过 LangGraph `ToolNode` 执行 LangChain `BaseTool`，返回结构化 `ToolResult`。 |
+| Agent 执行器 | `moss/agent/executor.py` | 通过 LangGraph `ToolNode` 执行 LangChain `BaseTool`，返回结构化 `ToolResult`，支持确认和超时。 |
 | Agent 控制器 | `moss/agent/controller.py` | 保持 `handle_turn()` 入口，内部可选择 LangGraph 或旧运行时。 |
-| 基础工具 | `moss/agent/tools/*.py` | system_status、note、reminder、camera_describe、weather/web_search 未配置返回。 |
-| 记忆系统 | `moss/memory/` | JSONL 存储、长期事实、偏好记忆、短期记忆、敏感信息过滤。 |
+| 基础工具 | `moss/agent/tools/*.py` | system_status、note、reminder、camera_describe 可用；weather 支持 wttr_in/http_json，web_search 支持 brave/http_json，默认 disabled。 |
+| 工具确认流 | `moss/agent/controller.py` | note/reminder 等副作用工具默认 pending confirmation，用户确认后执行，取消或超时则失效。 |
+| 记忆系统 | `moss/memory/` | JSONL 存储、长期事实、偏好记忆、短期记忆、敏感信息过滤、覆盖和删除。 |
 | Agent 评测 | `moss/eval/` + `scripts/eval_agent.py` | 本地评测用例，可检查规划决策、工具和回复，不依赖真实 API key。 |
 | 日志系统 | `moss/logging/` | 对话轮次/工具 JSONL 日志、脱敏写入、基础指标。 |
 | SQLite 初始化 | `moss/storage/` | 可重复执行迁移，初始化 sessions/turns/tool_events/rewards/policy_arms 表。 |
@@ -75,7 +76,7 @@
 | 记忆写入 | 显式事实/偏好是否按预期保存和检索 | 敏感信息过滤仍需增强。 |
 | 本地/端侧模型推理 | Ollama、llama.cpp server 或小模型在目标设备上的延迟、质量和内存占用 | 当前只有通用 HTTP 客户端、配置和登记表；真实模型选择、量化、提示词适配需实测。 |
 | 后训练 adapter | 离线 SFT/DPO/LoRA/QLoRA 产物是否提升 MOSS 任务效果 | 当前只导出流程清单，不训练也不上线 adapter。 |
-| weather/web_search | 接入真实服务提供方后是否稳定 | 当前只返回 `not_configured`。 |
+| weather/web_search | 接入真实服务提供方后是否稳定 | provider 已实现并有 fake response 测试；真实网络和 API key 仍需验收。 |
 
 ## 未实现能力
 
@@ -87,11 +88,10 @@
 
 ## 当前 review 发现的问题
 
-1. 测试体系仍不完整，但视觉、Agent、记忆、自我进化关键纯逻辑已有基础单元测试。
+1. 测试体系仍不完整，但视觉、Agent、记忆、自我进化关键纯逻辑、外部工具 fake provider 和 VAD 录音边界已有基础单元测试。
 2. deploy 和 systemd 入口尚未创建，无法板端部署。
-3. `record_until_silence()` 在开始录音时重复保存触发 chunk。
-4. weather/web_search 尚未接真实服务提供方。
-5. SQLite 表已初始化，但主运行数据目前仍以 JSONL 日志和 JSONL 记忆为主。
+3. weather/web_search 已有 provider 适配，但真实服务配置和网络稳定性仍需验收。
+4. SQLite 表已初始化，但主运行数据目前仍以 JSONL 日志和 JSONL 记忆为主。
 
 ## 近期建议
 

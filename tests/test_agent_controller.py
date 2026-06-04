@@ -168,3 +168,81 @@ def test_agent_controller_legacy_converts_planner_error_to_clarify(tmp_path):
     assert result.decision.decision_type == "clarify"
     assert result.decision.reason.startswith("planner_error:")
     assert result.reply == "我需要再确认一下你的需求。"
+
+
+class LegacyConfirmLLM:
+    def __init__(self):
+        self.replies = []
+
+    def chat_messages(self, messages, temperature=None, max_tokens=None):
+        return """
+        {
+          "decision_type": "tool_call",
+          "intent_type": "note",
+          "risk_level": "medium",
+          "tool_name": "note",
+          "tool_args": {"content": "明天买电池"},
+          "clarification_question": null,
+          "reason": "用户要求记录内容"
+        }
+        """
+
+    def chat(self, user_text, history=None, policy_arm="default"):
+        self.replies.append(user_text)
+        return "笔记已记录。"
+
+
+def test_agent_controller_pending_confirmation_executes_after_confirm(tmp_path):
+    llm = LegacyConfirmLLM()
+    controller = AgentController(
+        project_root=tmp_path,
+        config={
+            "dev": {"runtime": {"max_turns": 2}},
+            "agent": {
+                "agent": {"runtime": "legacy"},
+                "planner": {"provider": "llm", "fallback": "none"},
+                "memory": {"enabled": False},
+                "tools": {"note": {"path": "data/memory/notes.jsonl"}},
+            },
+            "vision": {"vision": {"enabled": False}},
+        },
+        llm=llm,
+    )
+
+    result = controller.handle_turn("帮我记一下明天买电池", session_id="s1", turn_id=1)
+
+    assert result.tool_result is not None
+    assert result.tool_result.error_type == "confirmation_required"
+    assert "请回复“确认”" in result.reply
+    assert not (tmp_path / "data/memory/notes.jsonl").exists()
+
+    confirmed = controller.handle_turn("确认", session_id="s1", turn_id=2)
+
+    assert confirmed.tool_result is not None
+    assert confirmed.tool_result.success is True
+    assert confirmed.reply == "笔记已记录。"
+    assert (tmp_path / "data/memory/notes.jsonl").exists()
+
+
+def test_agent_controller_pending_confirmation_can_cancel(tmp_path):
+    controller = AgentController(
+        project_root=tmp_path,
+        config={
+            "dev": {"runtime": {"max_turns": 2}},
+            "agent": {
+                "agent": {"runtime": "legacy"},
+                "planner": {"provider": "llm", "fallback": "none"},
+                "memory": {"enabled": False},
+                "tools": {"note": {"path": "data/memory/notes.jsonl"}},
+            },
+            "vision": {"vision": {"enabled": False}},
+        },
+        llm=LegacyConfirmLLM(),
+    )
+
+    controller.handle_turn("帮我记一下明天买电池", session_id="s1", turn_id=1)
+    result = controller.handle_turn("取消", session_id="s1", turn_id=2)
+
+    assert result.reply == "已取消上一个待确认操作，不会执行。"
+    assert result.tool_result is None
+    assert not (tmp_path / "data/memory/notes.jsonl").exists()

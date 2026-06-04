@@ -147,6 +147,14 @@ class AgentGraphRuntime:
             ),
         )
         tool_result = self._execute_langchain_tool(decision)
+        self.host._remember_pending_confirmation_if_needed(
+            session_id=state.get("session_id", "local"),
+            decision=decision,
+            tool_result=tool_result,
+            policy_decisions=state.get("policy_decisions"),
+            style_arm=state.get("style_arm", self.host.style_policy.response_length),
+            memory_context=state.get("memory_context", ""),
+        )
         self.host._log_tool(
             session_id=state.get("session_id", "local"),
             turn_id=int(state.get("turn_id", 0)),
@@ -164,6 +172,13 @@ class AgentGraphRuntime:
             decision=state["decision"],
             tool_result=state.get("tool_result"),
         )
+        tool_result = state.get("tool_result")
+        if isinstance(tool_result, ToolResult) and tool_result.error_type == "confirmation_required":
+            return {
+                "llm_user_text": llm_user_text,
+                "reply": self.host.response_builder.build_confirmation_request(state["decision"]),
+            }
+
         reply = self.host._chat_with_policy(
             user_text=llm_user_text,
             history=state.get("history", []) or self.host.short_memory.messages,

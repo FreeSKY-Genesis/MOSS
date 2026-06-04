@@ -1,11 +1,11 @@
 # tests 测试目录
 
-`tests/` 用于自动化测试。当前视觉、Agent、记忆、自我进化关键纯逻辑、TTS、`.env` 加载和入口脚本环境加载约束已有基础测试，其它硬件和长链路仍需继续补覆盖。
+`tests/` 用于自动化测试。当前视觉、Agent、记忆、自我进化关键纯逻辑、外部工具 fake provider、音频录音边界、TTS、`.env` 加载和入口脚本环境加载约束已有基础测试，其它硬件和长链路仍需继续补覆盖。
 
 ## 当前问题
 
 - `pyproject.toml` 已配置 pytest。
-- 音频录放硬件路径仍缺少 mock 测试。
+- 音频播放硬件路径仍缺少 mock 测试。
 - storage、logging、evolve 已有基础测试，但还缺少长链路和异常路径覆盖。
 - 当前测试不覆盖真实 API 调用、真实麦克风、真实音箱或真实摄像头。
 
@@ -16,10 +16,12 @@
 | `test_tts.py` | 后端选择、pyttsx3_file 文件生成失败。 |
 | `test_llm_router.py` | messages 构造、history 去重、服务提供方选择、本地 chat/completions 客户端。 |
 | `test_agent_planner.py` | 规划器实现后的 direct/clarify/tool 决策。 |
-| `test_tool_executor.py` | 工具成功、失败、超时结构。 |
+| `test_agent_policies.py` | 风格/主动性、工具确认、最小工具调用、澄清和视觉策略行为。 |
+| `test_tool_executor.py` | 工具成功、失败、确认、超时结构。 |
+| `test_external_tools.py` | weather/web_search 的 disabled、provider 解析、缺 key 和 fake response。 |
 | `test_camera.py` | 图像预处理和 fake camera，不依赖真实摄像头。 |
-| `test_agent_controller.py` | Agent 开关和视觉禁用路径。 |
-| `test_memory.py` | JSONL 记忆、事实/偏好区分、敏感信息拒写。 |
+| `test_agent_controller.py` | Agent 开关、视觉禁用路径和 pending confirmation。 |
+| `test_memory.py` | JSONL 记忆、事实/偏好区分、敏感信息拒写、覆盖和删除。 |
 | `test_env.py` | `.env` 加载和不覆盖已有环境变量。 |
 | `test_script_env_loading.py` | 会触发 provider 的入口脚本必须加载 `.env`。 |
 | `test_event_logger.py` | JSONL 写入、读取、敏感字段过滤。 |
@@ -32,7 +34,6 @@
 
 后续新增：
 
-- `test_audio_recorder.py`：VAD 录音边界、chunk 重复问题、无语音 fallback。
 - `test_audio_player.py`：分块播放、stop_event 打断。
 - `test_stt.py`：补更多 faster-whisper 依赖错误和文本后处理边界。
 

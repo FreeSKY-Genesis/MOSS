@@ -18,7 +18,7 @@
 | `long_memory.py` | 长期事实记忆 | 可用 |
 | `preference_memory.py` | 用户偏好记忆 | 可用 |
 | `summarizer.py` | 简单会话摘要 | 可用 |
-| `store.py` | JSONL 记忆存储 | 可用 |
+| `store.py` | JSONL 记忆存储、搜索、覆盖、删除 | 可用 |
 | `schemas.py` | 记忆数据结构和敏感信息过滤 | 可用 |
 
 ## 记忆类型
@@ -38,8 +38,21 @@
 - 用户应能删除记忆。
 - 偏好和事实要分开。
 
-## 近期任务
+## 删除和覆盖策略
 
-1. 增加记忆删除/覆盖接口。
-2. 增加更严格的敏感信息识别。
-3. 增加 SQLite storage 后再评估是否迁移。
+`JsonlMemoryStore` 现在提供：
+
+- `append(item)`：追加新记忆。
+- `list_items(kind=None)`：读取全部或指定类型记忆。
+- `search(query, kinds, limit)`：按简单 lexical score 检索。
+- `update(item_id, content, confidence, metadata, source)`：覆盖内容、置信度、元数据和来源，仍会执行敏感信息过滤。
+- `delete(item_id)`：按 ID 删除记忆。
+- `replace_all(items)`：原子重写 JSONL，用于覆盖和删除。
+
+`LongMemory.update_fact()` / `LongMemory.forget()` 只允许操作 `fact`；`PreferenceMemory.update()` / `PreferenceMemory.forget()` 只允许操作 `preference`。如果 ID 类型不匹配，会返回 `None` 或 `False`，不会误改另一类记忆。
+
+## 后续任务
+
+1. 增加更严格的敏感信息识别。
+2. 增加 SQLite storage 后再评估是否迁移。
+3. 增加面向用户的记忆管理工具，但仍需要确认删除/覆盖。

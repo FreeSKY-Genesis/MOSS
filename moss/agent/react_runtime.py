@@ -67,23 +67,34 @@ class AgentReActRuntime:
             if decision.needs_tool and self.max_tool_steps > 0:
                 decision = self.host._apply_tool_policy(decision, policy_decisions)
                 tool_result = self.host.executor.execute(decision, confirmed=False)
+                self.host._remember_pending_confirmation_if_needed(
+                    session_id=state.get("session_id", "local"),
+                    decision=decision,
+                    tool_result=tool_result,
+                    policy_decisions=policy_decisions,
+                    style_arm=style_arm,
+                    memory_context=memory_context,
+                )
                 self.host._log_tool(
                     session_id=state.get("session_id", "local"),
                     turn_id=int(state.get("turn_id", 0)),
                     tool_result=tool_result,
                 )
 
-            llm_user_text = self.host._build_llm_user_text(
-                user_text=user_text,
-                memory_context=memory_context,
-                decision=decision,
-                tool_result=tool_result,
-            )
-            reply = self.host._chat_with_policy(
-                user_text=self._with_react_trace(llm_user_text, decision, tool_result),
-                history=history or self.host.short_memory.messages,
-                model_arm=policy_decisions.arm("model", "default"),
-            )
+            if tool_result is not None and tool_result.error_type == "confirmation_required":
+                reply = self.host.response_builder.build_confirmation_request(decision)
+            else:
+                llm_user_text = self.host._build_llm_user_text(
+                    user_text=user_text,
+                    memory_context=memory_context,
+                    decision=decision,
+                    tool_result=tool_result,
+                )
+                reply = self.host._chat_with_policy(
+                    user_text=self._with_react_trace(llm_user_text, decision, tool_result),
+                    history=history or self.host.short_memory.messages,
+                    model_arm=policy_decisions.arm("model", "default"),
+                )
 
         self.host._maybe_write_memory(
             user_text,

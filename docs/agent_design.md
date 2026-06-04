@@ -34,7 +34,7 @@ Agent 系统负责让 MOSS 从“普通语音聊天”升级为“能判断、�
 
 - `langgraph` 运行时连续语音主链路。
 - LLM 规划器在真实 Qwen/OpenAI 服务提供方下的 JSON 稳定性。
-- 高风险确认的 human-in-the-loop 中断恢复。
+- 高风险确认的长语音交互体验和超时策略。
 
 ## 目标职责
 
@@ -53,10 +53,12 @@ Agent 层应解决以下问题：
 
 ```text
 asr_text + context
-  -> LangGraph 加载记忆
   -> LangChain runnable 规划器结构化决策
-  -> 确定性护栏 / 路由
+  -> RL 策略选择 / 确定性护栏
+  -> 按记忆策略加载长期事实和偏好
+  -> 路由
   -> 执行器通过 LangGraph ToolNode 可选执行工具
+  -> 如需确认则进入 pending confirmation
   -> response_builder 组合工具上下文
   -> LLM 生成或润色
   -> 日志 / 奖励 / Bandit
@@ -66,9 +68,9 @@ LangGraph 当前节点：
 
 ```text
 START
-  -> load_memory
   -> plan
   -> apply_style
+  -> load_memory
   -> route
       -> clarify
       -> vision_disabled
@@ -153,6 +155,7 @@ safe_to_retry: bool
 工具失败不能直接让主语音链路崩溃。Executor 应把失败转换成可回答的错误信息。
 
 当前 Executor 使用 LangGraph `ToolNode` 调用工具，并把 `ToolMessage` 转回 MOSS 的 `ToolResult`，用于日志、奖励和回复构建。
+Executor 会读取工具的 `timeout_sec` 元数据做超时保护，超时返回 `error_type: timeout`，不会让主链路一直阻塞。
 
 ## 工具协议
 
@@ -167,7 +170,7 @@ safe_to_retry: bool
 - 是否需要用户确认。
 - 是否允许策略探索。
 
-高风险工具必须确认，例如发送、删除、支付、修改日程等。当前不建议实现高风险工具。
+高风险工具必须确认，例如发送、删除、支付、修改日程等。即使是本地 `note`、`reminder` 这类低风险副作用工具，也默认进入 pending confirmation：第一轮只说明将要执行什么，用户回复“确认”后才真正写入本地 JSONL；回复“取消”则丢弃待确认操作。
 
 ## 第一批工具
 
@@ -177,8 +180,8 @@ safe_to_retry: bool
 | `note` | P1 | 已实现，写入本地 JSONL 笔记。 |
 | `camera_describe` | P1 | 已实现，调用视觉链路描述当前画面。 |
 | `reminder` | P2 | 已实现为本地草稿，不做系统定时通知。 |
-| `weather` | P2 | 未配置服务提供方时返回 `not_configured`。 |
-| `web_search` | P2 | 未配置服务提供方时返回 `not_configured`。 |
+| `weather` | P2 | 已支持 `wttr_in` 和通用 `http_json` provider，默认 disabled。 |
+| `web_search` | P2 | 已支持 Brave Search API 和通用 `http_json` provider，默认 disabled。 |
 
 ## 策略层
 
@@ -193,6 +196,7 @@ Agent 后续要和自我进化模块对接，因此策略不要散落在 prompt 
 - 主动性策略：low、medium、high。
 
 当前这些策略已接入 `RLPolicyManager` 和上下文 Bandit。每轮只允许一个策略做探索，其它策略使用默认或当前最优动作，并把选择写入对话轮次日志。高风险任务不探索。
+当前接入点是实际主链路行为：风格和主动性会进入 LLM 提示词，记忆策略控制长期事实/偏好读取，视觉策略可追问或跳过摄像头，模型策略选择 `LLMRouter` 档位，工具策略控制确认和最小工具调用，澄清策略控制是否额外追问。
 
 ## LangGraph 和 LangChain 边界
 
@@ -227,13 +231,14 @@ Agent 后续要和自我进化模块对接，因此策略不要散落在 prompt 
 | RAG / memory retrieval | JSONL 长期事实/偏好记忆，简单 lexical scoring 检索。 | 未接 embedding/vector DB。 |
 | Evals / observability | `moss/eval/agent_eval.py` 和 `scripts/eval_agent.py` 支持本地评测用例；日志记录策略/奖励。 | 当前是轻量本地评测，不替代线上评测平台。 |
 | RLHF / DPO / bandit | 可解释奖励、上下文 Bandit、DPO 偏好对导出。 | 训练只放离线/云端，不进主链路。 |
+| Human-in-the-loop | pending confirmation 支持副作用工具二次确认、取消和超时。 | 当前是单机内存态，重启后不会恢复待确认操作。 |
 
 ## 验收标准
 
 - Planner 能对常见输入给出稳定决策。
 - Executor 能统一处理成功、失败、超时。
 - 工具返回结构化结果。
-- 高风险动作不会自动执行。
+- 高风险和副作用动作不会自动执行，确认后能继续完成。
 - 工具调用可被日志记录。
 - 工具失败时用户得到明确说明。
 

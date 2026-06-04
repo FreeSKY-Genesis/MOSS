@@ -50,6 +50,15 @@ class AgentTurnResult:
     policy_decisions: PolicyTurnDecisions | None = None
 
 
+@dataclass(frozen=True)
+class PendingToolConfirmation:
+    decision: PlanDecision
+    policy_decisions: PolicyTurnDecisions | None
+    style_arm: str
+    memory_context: str
+    created_at: float
+
+
 class AgentController:
     def __init__(
         self,
@@ -90,6 +99,10 @@ class AgentController:
 
         self.registry = build_default_registry(self.project_root, config)
         self.executor = ToolExecutor(self.registry)
+        self.pending_confirmations: dict[str, PendingToolConfirmation] = {}
+        self.confirmation_ttl_seconds = int(
+            config.get("agent", {}).get("agent", {}).get("confirmation_ttl_seconds", 120)
+        )
         self.llm_planner = LLMPlanner(
             llm=self.llm,
             registry=self.registry,
@@ -107,6 +120,15 @@ class AgentController:
         session_id: str = "local",
         turn_id: int = 0,
     ) -> AgentTurnResult:
+        pending_result = self._handle_pending_confirmation(
+            user_text=user_text,
+            history=history,
+            session_id=session_id,
+            turn_id=turn_id,
+        )
+        if pending_result is not None:
+            return pending_result
+
         if self.graph_runtime is not None or self.react_runtime is not None:
             return self._handle_turn_runtime(
                 user_text=user_text,
@@ -230,6 +252,14 @@ class AgentController:
             self._log_tool(session_id=session_id, turn_id=turn_id, tool_result=tool_result)
 
         memory_context = self._build_memory_context(user_text, policy_decisions=policy_decisions)
+        self._remember_pending_confirmation_if_needed(
+            session_id=session_id,
+            decision=decision,
+            tool_result=tool_result,
+            policy_decisions=policy_decisions,
+            style_arm=style_arm,
+            memory_context=memory_context,
+        )
         llm_user_text = self._build_llm_user_text(
             user_text=user_text,
             memory_context=memory_context,
@@ -237,11 +267,14 @@ class AgentController:
             tool_result=tool_result,
         )
 
-        reply = self._chat_with_policy(
-            user_text=llm_user_text,
-            history=history or self.short_memory.messages,
-            model_arm=policy_decisions.arm("model", "default"),
-        )
+        if tool_result is not None and tool_result.error_type == "confirmation_required":
+            reply = self.response_builder.build_confirmation_request(decision)
+        else:
+            reply = self._chat_with_policy(
+                user_text=llm_user_text,
+                history=history or self.short_memory.messages,
+                model_arm=policy_decisions.arm("model", "default"),
+            )
 
         self._maybe_write_memory(
             user_text,
@@ -270,6 +303,149 @@ class AgentController:
             reward_result=reward_result,
             style_arm=style_arm,
             policy_decisions=policy_decisions,
+        )
+
+    def _handle_pending_confirmation(
+        self,
+        user_text: str,
+        history: List[Dict[str, str]] | None,
+        session_id: str,
+        turn_id: int,
+    ) -> AgentTurnResult | None:
+        pending = self.pending_confirmations.get(session_id)
+        if pending is None:
+            return None
+
+        if time.monotonic() - pending.created_at > self.confirmation_ttl_seconds:
+            self.pending_confirmations.pop(session_id, None)
+            if _is_confirmation_text(user_text):
+                return self._finalize_pending_message(
+                    user_text=user_text,
+                    reply="上一个待确认操作已经超时，我没有执行。请重新提出需要执行的操作。",
+                    session_id=session_id,
+                    turn_id=turn_id,
+                    pending=pending,
+                    reason="pending_confirmation_expired",
+                )
+            return None
+
+        if _is_cancel_confirmation_text(user_text):
+            self.pending_confirmations.pop(session_id, None)
+            return self._finalize_pending_message(
+                user_text=user_text,
+                reply="已取消上一个待确认操作，不会执行。",
+                session_id=session_id,
+                turn_id=turn_id,
+                pending=pending,
+                reason="pending_confirmation_cancelled",
+            )
+
+        if not _is_confirmation_text(user_text):
+            self.pending_confirmations.pop(session_id, None)
+            return None
+
+        self.pending_confirmations.pop(session_id, None)
+        start = time.monotonic()
+        tool_result = self.executor.execute(pending.decision, confirmed=True)
+        self._log_tool(
+            session_id=session_id,
+            turn_id=turn_id,
+            tool_result=tool_result,
+        )
+        llm_user_text = self._build_llm_user_text(
+            user_text=user_text,
+            memory_context=pending.memory_context,
+            decision=pending.decision,
+            tool_result=tool_result,
+        )
+        reply = self._chat_with_policy(
+            user_text=llm_user_text,
+            history=history or self.short_memory.messages,
+            model_arm=(pending.policy_decisions or PolicyTurnDecisions()).arm("model", "default"),
+        )
+        self._maybe_write_memory(
+            user_text,
+            history=history or [],
+            tool_result=tool_result,
+        )
+        self._record_turn(user_text, reply)
+        reward_result = self._finalize_turn(
+            session_id=session_id,
+            turn_id=turn_id,
+            user_text=user_text,
+            reply=reply,
+            decision=pending.decision,
+            tool_result=tool_result,
+            memory_context=pending.memory_context,
+            style_arm=pending.style_arm,
+            policy_decisions=pending.policy_decisions,
+            start=start,
+        )
+        return AgentTurnResult(
+            reply=reply,
+            decision=pending.decision,
+            tool_result=tool_result,
+            memory_context=pending.memory_context,
+            reward_result=reward_result,
+            style_arm=pending.style_arm,
+            policy_decisions=pending.policy_decisions,
+        )
+
+    def _finalize_pending_message(
+        self,
+        user_text: str,
+        reply: str,
+        session_id: str,
+        turn_id: int,
+        pending: PendingToolConfirmation,
+        reason: str,
+    ) -> AgentTurnResult:
+        start = time.monotonic()
+        decision = PlanDecision(
+            decision_type="direct_answer",
+            intent_type="confirmation",
+            risk_level="low",
+            reason=reason,
+        )
+        self._record_turn(user_text, reply)
+        reward_result = self._finalize_turn(
+            session_id=session_id,
+            turn_id=turn_id,
+            user_text=user_text,
+            reply=reply,
+            decision=decision,
+            tool_result=None,
+            memory_context=pending.memory_context,
+            style_arm=pending.style_arm,
+            policy_decisions=pending.policy_decisions,
+            start=start,
+        )
+        return AgentTurnResult(
+            reply=reply,
+            decision=decision,
+            reward_result=reward_result,
+            style_arm=pending.style_arm,
+            policy_decisions=pending.policy_decisions,
+        )
+
+    def _remember_pending_confirmation_if_needed(
+        self,
+        session_id: str,
+        decision: PlanDecision,
+        tool_result: ToolResult | None,
+        policy_decisions: PolicyTurnDecisions | None,
+        style_arm: str,
+        memory_context: str,
+    ) -> None:
+        if tool_result is None or tool_result.error_type != "confirmation_required":
+            return
+
+        self.pending_confirmations[session_id] = PendingToolConfirmation(
+            decision=decision,
+            policy_decisions=policy_decisions,
+            style_arm=style_arm,
+            memory_context=memory_context,
+            created_at=time.monotonic(),
         )
 
     def _build_memory_context(
@@ -415,12 +591,13 @@ class AgentController:
 
     def _apply_policy_decisions(self, decisions: PolicyTurnDecisions) -> None:
         style_arm = decisions.arm("style", self.style_policy.response_length)
-        self._set_style_arm(style_arm)
+        proactive_arm = decisions.arm("proactive", self.style_policy.proactive_level)
+        self._set_style_policy(style_arm=style_arm, proactive_level=proactive_arm)
 
-    def _set_style_arm(self, style_arm: str) -> None:
+    def _set_style_policy(self, style_arm: str, proactive_level: str) -> None:
         self.style_policy = StylePolicy(
             response_length=style_arm,
-            proactive_level=self.style_policy.proactive_level,
+            proactive_level=proactive_level,
         )
 
     def _apply_tool_policy(
@@ -429,11 +606,35 @@ class AgentController:
         policy_decisions: PolicyTurnDecisions | None,
     ) -> PlanDecision:
         tool_arm = (policy_decisions or PolicyTurnDecisions()).arm("tool", "planner")
-        if tool_arm == "ask_first" and decision.risk_level == "low":
+        if tool_arm == "tool_minimal" and decision.tool_name in {
+            "weather",
+            "web_search",
+            "camera_describe",
+        }:
+            return PlanDecision(
+                decision_type="clarify",
+                intent_type=decision.intent_type,
+                risk_level=decision.risk_level,
+                clarification_question="这个请求需要调用外部或感知工具。你希望我现在调用吗？",
+                reason=f"tool_policy:{tool_arm}; original:{decision.reason}",
+            )
+
+        if tool_arm in {"ask_first", "tool_safe"} and decision.risk_level == "low":
+            requires_extra_confirm = tool_arm == "ask_first"
+            if tool_arm == "tool_safe" and decision.tool_name:
+                try:
+                    tool = self.registry.get(decision.tool_name)
+                    requires_extra_confirm = bool(getattr(tool, "has_side_effects", False))
+                except KeyError:
+                    requires_extra_confirm = True
+
+            if not requires_extra_confirm:
+                return decision
+
             return PlanDecision(
                 decision_type=decision.decision_type,
                 intent_type=decision.intent_type,
-                risk_level="medium",
+                risk_level="high",
                 tool_name=decision.tool_name,
                 tool_args=decision.tool_args,
                 clarification_question=decision.clarification_question,
@@ -448,6 +649,15 @@ class AgentController:
         policy_decisions: PolicyTurnDecisions | None,
     ) -> PlanDecision:
         clarify_arm = (policy_decisions or PolicyTurnDecisions()).arm("clarify", "planner")
+        if clarify_arm == "direct_when_low_risk" and decision.decision_type == "clarify":
+            if decision.risk_level == "low":
+                return PlanDecision(
+                    decision_type="direct_answer",
+                    intent_type=decision.intent_type,
+                    risk_level=decision.risk_level,
+                    reason=f"clarify_policy:{clarify_arm}; original:{decision.reason}",
+                )
+
         if clarify_arm == "ask_when_uncertain" and decision.decision_type == "direct_answer":
             if decision.intent_type in {"unknown", "other"}:
                 return PlanDecision(
@@ -466,6 +676,16 @@ class AgentController:
         policy_decisions: PolicyTurnDecisions | None,
     ) -> PlanDecision:
         if decision.decision_type != "vision_call":
+            vision_arm = (policy_decisions or PolicyTurnDecisions()).arm("vision", "planner_only")
+            if vision_arm == "prefer_vision" and decision.intent_type == "vision":
+                return PlanDecision(
+                    decision_type="vision_call",
+                    intent_type=decision.intent_type,
+                    risk_level=decision.risk_level,
+                    tool_name="camera_describe",
+                    tool_args={"prompt": "请描述当前摄像头画面。"},
+                    reason=f"vision_policy:{vision_arm}; original:{decision.reason}",
+                )
             return decision
 
         vision_arm = (policy_decisions or PolicyTurnDecisions()).arm("vision", "planner_only")
@@ -546,7 +766,17 @@ class AgentController:
     ) -> RewardResult | None:
         latency_ms = int((time.monotonic() - start) * 1000)
         tool_success = tool_result.success if tool_result is not None else None
-        final_error_type = error_type or (tool_result.error_type if tool_result and not tool_result.success else None)
+        awaiting_confirmation = (
+            tool_result is not None and tool_result.error_type == "confirmation_required"
+        )
+        tool_success = None if awaiting_confirmation else tool_success
+        final_error_type = error_type or (
+            None
+            if awaiting_confirmation
+            else tool_result.error_type
+            if tool_result and not tool_result.success
+            else None
+        )
         success = final_error_type is None
 
         self.logger.log_turn(
@@ -675,3 +905,39 @@ def build_default_registry(project_root: Path, config: Dict[str, Any]) -> ToolRe
             camera_tool,
         ]
     )
+
+
+def _is_confirmation_text(text: str) -> bool:
+    normalized = _normalize_confirmation_text(text)
+    return normalized in {
+        "确认",
+        "可以",
+        "同意",
+        "执行",
+        "是",
+        "是的",
+        "好",
+        "好的",
+        "ok",
+        "yes",
+        "y",
+    } or normalized.startswith("确认执行")
+
+
+def _is_cancel_confirmation_text(text: str) -> bool:
+    normalized = _normalize_confirmation_text(text)
+    return normalized in {
+        "取消",
+        "不要",
+        "不执行",
+        "别执行",
+        "算了",
+        "停止",
+        "否",
+        "no",
+        "n",
+    }
+
+
+def _normalize_confirmation_text(text: str) -> str:
+    return text.strip().lower().strip("。.!！?？ \t\n\r")

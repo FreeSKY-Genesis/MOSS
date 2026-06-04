@@ -59,11 +59,17 @@ def test_react_runtime_executes_tool_and_writes_logs(tmp_path):
 
     result = controller.handle_turn("帮我记一下明天买电池", session_id="s1", turn_id=1)
 
-    assert result.reply == "笔记已记录。"
     assert result.tool_result is not None
-    assert result.tool_result.success is True
-    assert "Reason:" in llm.last_user_text
-    assert "Observe:" in llm.last_user_text
+    assert result.tool_result.success is False
+    assert result.tool_result.error_type == "confirmation_required"
+    assert "请回复“确认”" in result.reply
+    assert not (tmp_path / "data/memory/notes.jsonl").exists()
+
+    confirmed = controller.handle_turn("确认", session_id="s1", turn_id=2)
+
+    assert confirmed.reply == "笔记已记录。"
+    assert confirmed.tool_result is not None
+    assert confirmed.tool_result.success is True
     assert (tmp_path / "data/memory/notes.jsonl").exists()
     turns = load_jsonl(tmp_path / "data/logs/events/turns.jsonl")
     assert turns[0]["session_id"] == "s1"

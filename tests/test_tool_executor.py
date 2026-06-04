@@ -1,3 +1,5 @@
+import time
+
 from moss.agent.executor import ToolExecutor
 from moss.agent.planner import PlanDecision
 from moss.agent.tools.base import Tool
@@ -29,6 +31,15 @@ class SideEffectTool(Tool):
     has_side_effects: bool = True
 
     def _execute(self, **kwargs):
+        return {"ok": True}
+
+
+class SlowTool(Tool):
+    name: str = "slow"
+    timeout_sec: float = 0.001
+
+    def _execute(self, **kwargs):
+        time.sleep(0.05)
         return {"ok": True}
 
 
@@ -96,7 +107,7 @@ def test_executor_requires_confirmation_for_high_risk_decision():
     assert result.error_type == "confirmation_required"
 
 
-def test_executor_allows_side_effect_tool_without_confirmation_flag():
+def test_executor_requires_confirmation_for_side_effect_tool():
     executor = ToolExecutor(ToolRegistry([SideEffectTool()]))
 
     result = executor.execute(
@@ -107,4 +118,36 @@ def test_executor_allows_side_effect_tool_without_confirmation_flag():
         )
     )
 
+    assert result.success is False
+    assert result.error_type == "confirmation_required"
+
+
+def test_executor_executes_side_effect_tool_after_confirmation():
+    executor = ToolExecutor(ToolRegistry([SideEffectTool()]))
+
+    result = executor.execute(
+        PlanDecision(
+            decision_type="tool_call",
+            intent_type="test",
+            tool_name="side_effect",
+        ),
+        confirmed=True,
+    )
+
     assert result.success is True
+
+
+def test_executor_returns_timeout_for_slow_tool():
+    executor = ToolExecutor(ToolRegistry([SlowTool()]))
+
+    result = executor.execute(
+        PlanDecision(
+            decision_type="tool_call",
+            intent_type="test",
+            tool_name="slow",
+        )
+    )
+
+    assert result.success is False
+    assert result.error_type == "timeout"
+    assert result.safe_to_retry is True

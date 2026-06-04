@@ -6,7 +6,7 @@
 
 | 文件 | 职责 | 状态 |
 | --- | --- | --- |
-| `recorder.py` | 固定时长录音、VAD 自动录音、写 WAV | 部分可用 |
+| `recorder.py` | 固定时长录音、VAD 自动录音、写 WAV | 可用，仍需真机调参 |
 | `player.py` | 播放 WAV、分块可打断播放 | 部分可用 |
 | `interrupt.py` | 播放期间手动回车打断和 stop_event 组合 | 部分可用 |
 | `vad.py` | 能量阈值 VAD、SpeechInterruptMonitor | 待调参 |
@@ -18,7 +18,6 @@
 
 ## 当前已知问题
 
-- `record_until_silence()` 开始录音时会重复保存触发 chunk。
 - VAD 阈值需要按麦克风和房间调参。
 - `pyttsx3_file` 不保证在所有系统生成 wav。
 - `pyttsx3_say` 在 macOS 上可能无法稳定切到中文语音。
@@ -78,9 +77,11 @@ normalize_simplified: true
 
 ## 近期任务
 
-1. 修复 VAD chunk 重复问题。
-2. 补 VAD 单元测试。
-3. 补 recorder/player mock 测试。
-4. 补 STT/TTS 后端分支测试。
-5. 增加真实 wake word 前，先完成当前语音链路验收。
-6. 增加云端 STT/TTS 降级路径前，先明确服务提供方接口。
+1. 继续补 recorder/player mock 测试。
+2. 补 STT/TTS 后端分支测试。
+3. 增加真实 wake word 前，先完成当前语音链路验收。
+4. 增加云端 STT/TTS 降级路径前，先明确服务提供方接口。
+
+## 已修复问题
+
+- `record_until_silence()` 开始录音时不再重复保存触发 chunk；`tests/test_audio_recorder.py` 使用 fake `InputStream` 验证，不依赖真实麦克风。

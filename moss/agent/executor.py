@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
 import json
 import time
 import warnings
@@ -42,6 +43,7 @@ class ToolExecutor:
 
             if (
                 getattr(tool, "requires_confirmation", False)
+                or getattr(tool, "has_side_effects", False)
                 or decision.risk_level == "high"
             ) and not confirmed:
                 return ToolResult(
@@ -53,7 +55,8 @@ class ToolExecutor:
                     safe_to_retry=True,
                 )
 
-            tool_message = self._invoke_tool_node(decision)
+            timeout_sec = max(0.001, float(getattr(tool, "timeout_sec", 10)))
+            tool_message = self._invoke_tool_node_with_timeout(decision, timeout_sec)
 
             if tool_message.status == "error":
                 return ToolResult(
@@ -84,6 +87,16 @@ class ToolExecutor:
                 latency_ms=self._latency_ms(start),
                 safe_to_retry=False,
             )
+        except TimeoutError:
+            return ToolResult(
+                success=False,
+                tool_name=decision.tool_name,
+                error_type="timeout",
+                error_message=f"工具 {decision.tool_name} 执行超过 timeout_sec。",
+                latency_ms=self._latency_ms(start),
+                safe_to_retry=True,
+                metadata={"executor": "langgraph.prebuilt.ToolNode"},
+            )
         except Exception as exc:
             return ToolResult(
                 success=False,
@@ -107,6 +120,23 @@ class ToolExecutor:
         if not messages:
             raise RuntimeError("LangGraph ToolNode 未返回 ToolMessage")
         return messages[-1]
+
+    def _invoke_tool_node_with_timeout(
+        self,
+        decision: PlanDecision,
+        timeout_sec: float,
+    ) -> ToolMessage:
+        pool = ThreadPoolExecutor(max_workers=1)
+        future = pool.submit(self._invoke_tool_node, decision)
+        try:
+            return future.result(timeout=timeout_sec)
+        except TimeoutError:
+            future.cancel()
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+        finally:
+            if future.done():
+                pool.shutdown(wait=False)
 
     @staticmethod
     def _latency_ms(start: float) -> int:

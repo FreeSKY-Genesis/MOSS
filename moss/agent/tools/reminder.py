@@ -23,6 +23,7 @@ class ReminderTool(Tool):
         "required": ["text"],
     }
     has_side_effects: bool = True
+    requires_confirmation: bool = True
 
     def __init__(self, reminders_path: Path):
         super().__init__(reminders_path=Path(reminders_path))

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from dataclasses import replace
+import json
 from pathlib import Path
 from typing import Iterable
 
-from moss.memory.schemas import MemoryItem
+from moss.memory.schemas import MemoryItem, is_sensitive_memory
 from moss.utils.jsonx import append_jsonl, load_jsonl
 
 
@@ -14,6 +16,18 @@ class JsonlMemoryStore:
     def append(self, item: MemoryItem) -> None:
         append_jsonl(item.to_dict(), self.path)
 
+    def replace_all(self, items: Iterable[MemoryItem]) -> None:
+        items = list(items)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = self.path.with_suffix(f"{self.path.suffix}.tmp")
+
+        with tmp_path.open("w", encoding="utf-8") as f:
+            for item in items:
+                f.write(json.dumps(item.to_dict(), ensure_ascii=False))
+                f.write("\n")
+
+        tmp_path.replace(self.path)
+
     def list_items(self, kind: str | None = None) -> list[MemoryItem]:
         items = [MemoryItem.from_dict(raw) for raw in load_jsonl(self.path)]
 
@@ -21,6 +35,52 @@ class JsonlMemoryStore:
             return items
 
         return [item for item in items if item.kind == kind]
+
+    def delete(self, item_id: str) -> bool:
+        items = self.list_items()
+        kept = [item for item in items if item.id != item_id]
+        if len(kept) == len(items):
+            return False
+
+        self.replace_all(kept)
+        return True
+
+    def update(
+        self,
+        item_id: str,
+        *,
+        content: str | None = None,
+        confidence: float | None = None,
+        metadata: dict | None = None,
+        source: str | None = None,
+    ) -> MemoryItem | None:
+        items = self.list_items()
+        updated_item: MemoryItem | None = None
+        rewritten: list[MemoryItem] = []
+
+        for item in items:
+            if item.id != item_id:
+                rewritten.append(item)
+                continue
+
+            new_content = item.content if content is None else content.strip()
+            if is_sensitive_memory(new_content):
+                raise ValueError("疑似敏感内容，默认不写入记忆。")
+
+            updated_item = replace(
+                item,
+                content=new_content,
+                confidence=item.confidence if confidence is None else float(confidence),
+                metadata=dict(item.metadata if metadata is None else metadata),
+                source=item.source if source is None else source,
+            )
+            rewritten.append(updated_item)
+
+        if updated_item is None:
+            return None
+
+        self.replace_all(rewritten)
+        return updated_item
 
     def search(
         self,

@@ -4,6 +4,8 @@ agent:
   mode: "planner"
   # legacy = 旧的本地顺序编排；langgraph = 使用 LangGraph 状态图编排；react = 受控 ReAct 运行时。
   runtime: "langgraph"
+  # note/reminder 等有副作用工具会先进入待确认状态；超时后必须重新提出请求。
+  confirmation_ttl_seconds: 120
 
 react:
   # 当前 ReAct runtime 是受控 Reason -> Act -> Observe -> Final，默认最多一次工具调用。
@@ -66,10 +68,32 @@ tools:
 
   weather:
     # disabled 时不请求网络，只返回 not_configured。
+    # 可选 provider：
+    # - wttr_in：使用 wttr.in JSON 接口，不需要 API key。
+    # - http_json：通用 HTTP JSON 天气服务，按 base_url/query_param/api_key_env 配置。
     provider: "disabled"
     timeout_sec: 10
+    base_url: "https://wttr.in"
+    format: "j1"
+    language: "zh"
+    query_param: "q"
+    api_key_env: ""
+    api_key_header: "Authorization"
+    api_key_prefix: "Bearer "
+    params: {}
 
   web_search:
     # disabled 时不请求网络，只返回 not_configured。
+    # 可选 provider：
+    # - brave：Brave Search API，需要环境变量 BRAVE_SEARCH_API_KEY。
+    # - http_json：通用 HTTP JSON 搜索服务，按 base_url/query_param/api_key_env 配置。
     provider: "disabled"
     timeout_sec: 10
+    base_url: "https://api.search.brave.com/res/v1/web/search"
+    query_param: "q"
+    api_key_env: ""
+    api_key_header: "Authorization"
+    api_key_prefix: "Bearer "
+    count: 5
+    search_lang: "zh-hans"
+    params: {}

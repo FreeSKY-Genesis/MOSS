@@ -97,7 +97,7 @@ WakeWordGate.wait()
 
 ### VAD 触发 chunk 重复
 
-`record_until_silence()` 中，检测到开始说话时，当前 chunk 已经被放入 pre-roll buffer，然后又被 append 一次，会导致语音开头重复一小段。这个问题应优先修复并补测试。
+已修复。`record_until_silence()` 检测到开始说话时只写入 pre-roll buffer 中的 chunk，不再额外 append 当前触发 chunk。`tests/test_audio_recorder.py` 使用 fake `InputStream` 覆盖该边界，不依赖真实麦克风。
 
 ### TTS 后端不稳定
 

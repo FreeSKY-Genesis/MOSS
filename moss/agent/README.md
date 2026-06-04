@@ -28,7 +28,7 @@
 | `memory_extractor.py` | 基于 LangChain runnable 的结构化记忆写入判断 | 可用 |
 | `langchain_tools.py` | 返回 LangChain `BaseTool` 工具列表的兼容入口 | 可用 |
 | `planner.py` | 旧规则规划器，仅手动离线调试使用 | 兼容保留 |
-| `executor.py` | 基于 LangGraph `ToolNode` 的工具执行统一入口，保留结构化错误处理 | 可用 |
+| `executor.py` | 基于 LangGraph `ToolNode` 的工具执行统一入口，保留结构化错误和超时处理 | 可用 |
 | `intent.py` | 旧规则意图识别 | 兼容保留 |
 | `tool_policy.py` | 工具策略结构 | 简单实现 |
 | `style_policy.py` | 回复长度、主动性策略 | 简单实现 |
@@ -45,7 +45,7 @@ START
   -> route
       -> clarify
       -> vision_disabled
-      -> execute_tool
+      -> execute_tool      # 副作用工具会先进入 pending confirmation
       -> direct_answer
   -> finalize          # 写记忆、写轮次日志、计算奖励、更新策略
   -> END
@@ -94,3 +94,15 @@ Agent 不应该直接操作麦克风、摄像头、音箱。它应该调用 audi
 高风险动作必须确认，且不允许 Bandit 探索。即使工具类没有显式设置 `requires_confirmation`，只要 LLM 规划器输出 `risk_level: high`，执行层也会拒绝自动执行。LLM 不能绕过确认、服务提供方配置、视觉开关和工具注册表。
 
 工具调用回合默认不额外写长期记忆，避免把一次性任务误写成事实或偏好；如确实需要，可把 `memory.extractor.write_on_tool_turn` 改为 `true`。
+
+## 副作用工具确认
+
+`note` 和 `reminder` 会写入本地 JSONL，因此默认标记为 `has_side_effects` 和 `requires_confirmation`。执行流程是：
+
+1. Planner 选择工具并提取参数。
+2. `ToolExecutor` 返回 `confirmation_required`，不会写文件。
+3. `AgentController` 在当前 session 保存 pending confirmation，并给出确定性确认文案。
+4. 用户回复“确认”后，Controller 用同一个 `PlanDecision` 和 `confirmed=True` 执行工具。
+5. 用户回复“取消”或超过 `agent.confirmation_ttl_seconds` 后，待确认操作失效。
+
+这个确认流适用于 `legacy`、`langgraph` 和 `react` 三种运行时。当前 pending 状态只在进程内存中保存，重启后不会恢复。

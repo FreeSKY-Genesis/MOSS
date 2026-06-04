@@ -143,8 +143,16 @@ def test_langgraph_uses_llm_planner_for_tool_call(tmp_path):
 
     assert result.decision.reason == "用户要求记录内容"
     assert result.tool_result is not None
-    assert result.tool_result.success is True
-    assert result.tool_result.metadata["executor"] == "langgraph.prebuilt.ToolNode"
+    assert result.tool_result.success is False
+    assert result.tool_result.error_type == "confirmation_required"
+    assert "请回复“确认”" in result.reply
+    assert not (tmp_path / "data/memory/notes.jsonl").exists()
+
+    confirmed = controller.handle_turn("确认")
+
+    assert confirmed.tool_result is not None
+    assert confirmed.tool_result.success is True
+    assert confirmed.tool_result.metadata["executor"] == "langgraph.prebuilt.ToolNode"
     assert (tmp_path / "data/memory/notes.jsonl").exists()
     assert controller.llm.calls == 2
 
@@ -174,6 +182,12 @@ def test_langgraph_requires_confirmation_for_confirmed_tool(tmp_path):
     assert result.tool_result.success is False
     assert result.tool_result.error_type == "confirmation_required"
     assert not (tmp_path / "data/memory/reminders.jsonl").exists()
+
+    confirmed = controller.handle_turn("确认")
+
+    assert confirmed.tool_result is not None
+    assert confirmed.tool_result.success is True
+    assert (tmp_path / "data/memory/reminders.jsonl").exists()
 
 
 def test_langgraph_requires_confirmation_for_high_risk_tool(tmp_path):

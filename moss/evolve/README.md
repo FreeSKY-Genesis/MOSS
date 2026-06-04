@@ -23,13 +23,24 @@
 | --- | --- | --- |
 | `style` | `brief` / `balanced` / `detailed` | 生成 LLM 提示前设置回答长度。 |
 | `memory` | `no_memory` / `use_preferences` / `use_facts` / `use_all` | 构造记忆上下文前决定读取哪些长期记忆。 |
-| `vision` | `planner_only` / `ask_before_vision` / `no_vision` / `prefer_vision` | 对规划器的视觉调用做低风险护栏。 |
+| `vision` | `planner_only` / `ask_before_vision` / `no_vision` / `prefer_vision` | 对视觉调用做低风险护栏；可追问、跳过或把视觉意图提升为摄像头工具。 |
 | `model` | `default` / `fast` / `strong` | 调用 `LLMRouter.chat()` 时选择模型档位。 |
-| `tool` | `planner` / `tool_safe` / `tool_fast` / `tool_minimal` / `ask_first` | 工具执行前调整低风险确认策略；其它 arm 先记录和学习。 |
-| `clarify` | `planner` / `ask_when_uncertain` / `direct_when_low_risk` | 对不确定直接回答做追问策略。 |
-| `proactive` | `low` / `medium` / `high` | 当前记录和学习，后续接入回复构建。 |
+| `tool` | `planner` / `tool_safe` / `tool_fast` / `tool_minimal` / `ask_first` | 工具执行前调整确认和最小工具调用策略。 |
+| `clarify` | `planner` / `ask_when_uncertain` / `direct_when_low_risk` | 对不确定请求决定追问或直接回答。 |
+| `proactive` | `low` / `medium` / `high` | 写入回复提示词，控制是否主动补充下一步建议。 |
 
 每轮只允许 `explore_policy_order` 中第一个启用策略做探索，其它策略选择默认或当前最优动作，并同样使用本轮奖励更新。高风险动作不探索。Bandit 只更新策略表，不修改模型权重。
+
+策略已经接入真实运行路径，不只是写日志：
+
+- `style` 和 `proactive` 会重建 `StylePolicy`，进入 LLM 提示词。
+- `memory` 会决定本轮读取 facts、preferences、全部或不读。
+- `vision` 会在执行前决定追问、跳过或提升视觉意图。
+- `model` 会作为 `policy_arm` 传入 `LLMRouter.chat()`。
+- `tool` 会让外部/感知工具先追问，或让副作用/低风险工具进入确认。
+- `clarify` 会在低风险澄清和未知直接回答之间切换。
+
+副作用工具的确认请求不再计为工具失败 reward；真正执行发生在用户确认后的下一轮，再用真实 `ToolResult` 写日志和奖励。
 
 上下文 key 当前由 `intent_type`、`risk_level`、是否视觉请求、历史轮数桶组成，例如：
 
