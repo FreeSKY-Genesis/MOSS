@@ -5,13 +5,13 @@
 - `moss.main` 保持可读、可调试，不要过早变成复杂框架。
 - 新模块接入主链路前必须有测试和文档。
 - 硬件相关代码放在 `audio`、`vision`、`edge`，不要散落到 core 或 llm。
-- provider 相关代码放在 `llm` 或未来 STT/TTS/VLM client，不要和业务流程耦合。
+- 服务提供方相关代码放在 `llm` 或未来 STT/TTS/VLM 客户端，不要和业务流程耦合。
 - 占位模块不要被主流程 import，除非已经实现。
 
 ## 依赖边界
 
 - `utils` 不能依赖业务模块。
-- `core` 不能依赖硬件和 provider。
+- `core` 不能依赖硬件和服务提供方。
 - `llm` 不应依赖 audio、vision、tools。
 - `agent` 不应直接操作麦克风、摄像头、音箱。
 - `evolve` 应基于日志，不应直接劫持主流程。

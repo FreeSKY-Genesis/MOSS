@@ -2,7 +2,7 @@
 
 本文档专门回答一个问题：后续在 MOSS 项目里，哪些部分适合用 RL 实践，应该怎么做，哪些部分暂时不应该做。
 
-结论先放前面：MOSS 已经从 **Bandit / Contextual Bandit** 开始实践 RL。当前不建议直接上 PPO，因为主链路还在 Mac 端验收阶段，reward 也还没有足够真实的用户反馈和任务完成信号。
+结论先放前面：MOSS 已经从 **Bandit / Contextual Bandit** 开始实践 RL。当前不建议直接上 PPO，因为主链路还在 Mac 端验收阶段，奖励也还没有足够真实的用户反馈和任务完成信号。
 
 ## 给新同学的 5 分钟版本
 
@@ -17,21 +17,21 @@ MOSS 里的 RL 不是先训练一个大模型，而是先让系统学会做小�
 当前已经跑起来的例子不再只有“回答长度选择”，而是多个低风险策略点：
 
 ```text
-策略动作：style / memory / vision / model / tool / clarify / proactive
-reward：成功、工具是否成功、延迟、是否用了记忆、显式反馈、视觉/模型/工具策略等规则分
+策略动作：风格 / 记忆 / 视觉 / 模型 / 工具 / 澄清 / 主动性
+奖励：成功、工具是否成功、延迟、是否用了记忆、显式反馈、视觉/模型/工具策略等规则分
 更新方式：contextual epsilon-greedy Bandit
 策略文件：data/memory/policies/*_bandit.json
-离线对齐：DPO 偏好对 + post-training manifest，训练不在端侧执行
+离线对齐：DPO 偏好对 + 训练后流程清单，训练不在端侧执行
 ```
 
 新同学只需要先记住四个词：
 
 | RL 词 | 在 MOSS 里对应什么 |
 | --- | --- |
-| state/context | 当前任务信息，例如 intent、risk、是否视觉、历史长度。 |
+| state/context | 当前任务信息，例如意图、风险、是否视觉、历史长度。 |
 | action/arm | 系统可选策略，例如 brief、balanced、detailed。 |
 | reward | 本轮得分，例如成功 +1、工具失败 -0.5、延迟扣分。 |
-| policy | 记录每个 arm 表现的策略表，例如 `style_bandit.json`。 |
+| policy | 记录每个动作表现的策略表，例如 `style_bandit.json`。 |
 
 当前代码链路：
 
@@ -64,22 +64,22 @@ python3 -m pytest -q
 
 | 优先级 | 任务 | 为什么先做 | 推荐算法 | 预计改动 |
 | --- | --- | --- | --- | --- |
-| P0 | 显式用户反馈 reward | 最直接改善 reward 质量 | 规则 reward | 已接入关键词反馈识别和 reward component；真实反馈分布待调。 |
+| P0 | 显式用户反馈奖励 | 最直接改善奖励质量 | 规则奖励 | 已接入关键词反馈识别和奖励组件；真实反馈分布待调。 |
 | P1 | 回答风格 Contextual Bandit | 在现有 Bandit 上升级，改动小 | Contextual Bandit | 已按 context key 分桶保存 style arm 价值。 |
 | P2 | 记忆使用策略 | 影响回答质量明显，风险可控 | Contextual Bandit | 已在回答前选择 no_memory/preferences/facts/all。 |
 | P3 | VLM 调用策略 | 视觉成本高，适合学“什么时候看” | Contextual Bandit + 规则 | 已接入 planner_only/ask/no_vision/prefer arm；真实 VLM 长链路待验收。 |
-| P4 | 模型选择策略 | 能实践质量/成本/延迟权衡 | Contextual Bandit | 已以 model profile 为 action；真实多 provider 成本/质量数据待收集。 |
-| P5 | 端侧模型 post-training workflow | 把 RLHF/DPO 数据工程链路接上，但不在端侧训练 | DPO/SFT/LoRA/QLoRA 离线训练 | 已能导出 post-training manifest；真实训练和 adapter 上线待人工验收。 |
+| P4 | 模型选择策略 | 能实践质量/成本/延迟权衡 | Contextual Bandit | 已以模型档位为动作；真实多服务提供方成本/质量数据待收集。 |
+| P5 | 端侧模型训练后工作流 | 把 RLHF/DPO 数据工程链路接上，但不在端侧训练 | DPO/SFT/LoRA/QLoRA 离线训练 | 已能导出训练后流程清单；真实训练和 adapter 上线待人工验收。 |
 
-下一步最推荐继续打磨 P0：显式用户反馈 reward。当前只是关键词规则，后续要用真实用户反馈和日志分布调权重。
+下一步最推荐继续打磨 P0：显式用户反馈奖励。当前只是关键词规则，后续要用真实用户反馈和日志分布调权重。
 
-### P0：显式用户反馈 reward
+### P0：显式用户反馈奖励
 
 目标：
 
 ```text
-用户说“这个回答好/对/不错” -> reward 加分
-用户说“不对/你理解错了” -> reward 扣分
+用户说“这个回答好/对/不错” -> 奖励加分
+用户说“不对/你理解错了” -> 奖励扣分
 用户说“太长了/说重点” -> 当前 detailed 或 balanced 策略扣分
 用户说“展开讲/详细点” -> 当前 brief 策略扣分，detailed 策略加分
 ```
@@ -95,18 +95,18 @@ explicit_feedback: positive / negative / too_long / need_detail / none
 | 文件 | 改动 |
 | --- | --- |
 | `moss/evolve/feedback.py` | 轻量 feedback classifier。 |
-| `moss/logging/schemas.py` | turn 日志增加 `explicit_feedback` 和 policy arms。 |
+| `moss/logging/schemas.py` | 对话轮次日志增加 `explicit_feedback` 和策略动作。 |
 | `moss/evolve/reward_rules.py` | 增加反馈相关权重。 |
-| `moss/evolve/reward_engine.py` | 把反馈转成 reward component。 |
+| `moss/evolve/reward_engine.py` | 把反馈转成奖励组件。 |
 | `configs/rewards.yaml` | 增加 `explicit_positive`、`explicit_negative`、`explicit_too_long`、`explicit_need_detail` 权重。 |
-| `tests/test_reward_engine.py` | 覆盖正反馈、负反馈、视觉策略等 component。 |
+| `tests/test_reward_engine.py` | 覆盖正反馈、负反馈、视觉策略等组件。 |
 
 验收标准：
 
 ```text
 正反馈会提高 reward_total。
 负反馈会降低 reward_total。
-reward 日志中能看到 feedback component。
+奖励日志中能看到反馈组件。
 不需要真实 API key、麦克风、摄像头即可跑单测。
 ```
 
@@ -185,7 +185,7 @@ context_key = f"{intent_type}|{risk_level}"
 
 当前已接入：
 
-不再每轮都默认塞所有记忆，而是由 memory policy 决定本轮怎么用记忆。
+不再每轮都默认塞所有记忆，而是由记忆策略决定本轮怎么用记忆。
 
 动作：
 
@@ -212,7 +212,7 @@ use_all
 | `moss/agent/controller.py` | `_build_memory_context()` 已按 memory arm 读取事实/偏好。 |
 | `moss/memory/*` | 保持现有读写接口，Bandit 不直接碰存储细节。 |
 | `moss/logging/schemas.py` | 已增加 `memory_arm`。 |
-| `configs/rewards.yaml` | 已增加 memory policy 配置。 |
+| `configs/rewards.yaml` | 已增加记忆策略配置。 |
 
 验收标准：
 
@@ -252,7 +252,7 @@ prefer_vision
 | `moss/agent/controller.py` | 通过 `_apply_vision_policy()` 对 planner 视觉决策做 guard。 |
 | `moss/agent/tools/camera_describe.py` | 保持工具执行，不放策略逻辑。 |
 | `moss/logging/schemas.py` | 已增加 `vision_arm`。 |
-| `configs/rewards.yaml` | 已增加 vision policy 配置。 |
+| `configs/rewards.yaml` | 已增加视觉策略配置。 |
 
 验收标准：
 
@@ -267,10 +267,10 @@ fake VLM 下能完整跑策略选择和 reward。
 当前已经实现的是多策略最小在线 RL 闭环：
 
 ```text
-选择多个策略 arm；每轮只允许一个 policy 探索
+选择多个策略动作；每轮只允许一个策略探索
   -> 执行一轮对话
-  -> 根据规则计算 reward
-  -> 更新各 policy arm 的平均价值
+  -> 根据规则计算奖励
+  -> 更新各策略动作的平均价值
   -> 下一轮影响策略选择
 ```
 
@@ -278,20 +278,20 @@ fake VLM 下能完整跑策略选择和 reward。
 
 | 文件 | 作用 |
 | --- | --- |
-| `moss/evolve/reward_engine.py` | 根据本轮结果计算 reward。 |
+| `moss/evolve/reward_engine.py` | 根据本轮结果计算奖励。 |
 | `moss/evolve/bandit.py` | epsilon-greedy Bandit 策略选择和更新。 |
 | `moss/evolve/policy_store.py` | 把策略状态保存到本地 JSON。 |
-| `moss/evolve/policy_manager.py` | 多 policy 选择、context key 和单轮探索约束。 |
+| `moss/evolve/policy_manager.py` | 多策略选择、上下文 key 和单轮探索约束。 |
 | `moss/evolve/feedback.py` | 显式用户反馈识别。 |
 | `moss/evolve/preference_builder.py` | 从日志构造 DPO 偏好对。 |
-| `moss/evolve/post_training.py` | 根据模型 registry 和偏好对导出 post-training manifest。 |
-| `moss/llm/model_registry.py` | 记录 pre-trained 量化模型和 post-trained adapter artifact 元数据。 |
-| `moss/agent/controller.py` | 在 Agent 主流程里选择策略、记录日志、计算 reward、更新 Bandit。 |
-| `configs/rewards.yaml` | reward 权重和 Bandit arms 配置。 |
+| `moss/evolve/post_training.py` | 根据模型登记表和偏好对导出训练后流程清单。 |
+| `moss/llm/model_registry.py` | 记录预训练量化模型和后训练 adapter 产物元数据。 |
+| `moss/agent/controller.py` | 在 Agent 主流程里选择策略、记录日志、计算奖励、更新 Bandit。 |
+| `configs/rewards.yaml` | 奖励权重和 Bandit 动作配置。 |
 
-当前 Bandit policy 包括：
+当前 Bandit 策略包括：
 
-| policy | 当前 arms |
+| 策略 | 当前动作 |
 | --- | --- |
 | style | `brief` / `balanced` / `detailed` |
 | memory | `no_memory` / `use_preferences` / `use_facts` / `use_all` |
@@ -301,7 +301,7 @@ fake VLM 下能完整跑策略选择和 reward。
 | clarify | `planner` / `ask_when_uncertain` / `direct_when_low_risk` |
 | proactive | `low` / `medium` / `high` |
 
-当前 reward 来自规则：
+当前奖励来自规则：
 
 ```yaml
 turn_success: 1.0
@@ -322,13 +322,13 @@ MOSS 的 RL 不应照搬大规模推荐系统或 LLM 训练平台，而是借鉴
 | --- | --- | --- | --- |
 | Contextual Bandit 做在线策略选择 | Microsoft Vowpal Wabbit、Azure AI Personalizer 都以 context/action/reward 为核心抽象；Azure Personalizer 已退休，但模式仍适合小决策。 | `RLPolicyManager` 生成 context key，`EpsilonGreedyBandit` 选择 arm，日志记录 `propensity` 供离线评估。 | 已接入最小版。 |
 | 记录 action probability 供离线评估 | 工业 bandit 常记录 propensity，用 IPS/DR 等方法回放评估新策略。 | turn 日志的 `policy_decisions` 中记录 `algorithm` 和 `propensity`。 | 已接入字段；IPS/DR 评估脚本待做。 |
-| 多策略但单变量探索 | 推荐/广告系统通常隔离实验变量，避免同一 reward 同时归因到多个变化。 | `explore_policy_order` 保证每轮最多一个 policy 探索，其它 policy 用默认或 best arm。 | 已接入。 |
-| 显式/隐式反馈共同构造 reward | RLHF、推荐排序和客服系统都会融合显式反馈、任务成功、延迟、成本。 | `RewardEngine` 拆成 turn/tool/memory/latency/feedback/vision/model/tool_policy components。 | 已接入规则版。 |
-| 偏好对导出做离线对齐 | OpenAI InstructGPT 使用人类偏好训练 reward model 并做 PPO；DPO 直接用 chosen/rejected 偏好对优化模型。 | `preference_builder.py` 只导出 chosen/rejected，供云端或离线环境人工复核后训练。 | 已导出，不在端侧训练。 |
-| SFT/DPO/LoRA/QLoRA 离线训练链路 | 工业 LLM 团队通常把训练数据、base model、adapter、评测结果和上线版本分开管理。 | `edge_models` 记录 base artifact 和 adapter 元数据，`export_post_training.py` 导出 manifest；训练和评测在外部执行。 | 已接入 manifest；训练未实现。 |
-| RL 平台化和模拟器 | Meta ReAgent、Google RecSim 强调离线回放、仿真和安全 guard。 | MOSS 暂不做重平台，只保留可回放日志、策略表和 guard；未来可加离线评估脚本。 | 部分具备基础数据。 |
-| 高风险动作规则优先 | 工业系统通常把支付、删除、发送等动作放在规则和人工确认前置层，不交给探索策略。 | `risk_level=high` 固定默认 arm，不探索；工具 confirmation guard 仍由代码强制。 | 已接入。 |
-| ReAct / LangGraph Agent 编排 | 工业 Agent 常用显式状态图或 Reason-Act-Observe 轨迹组织工具调用。 | 默认 `langgraph` runtime；可选 `react` runtime，最多一次工具调用并复用 guard/logging/reward。 | 已接入受控版。 |
+| 多策略但单变量探索 | 推荐/广告系统通常隔离实验变量，避免同一奖励同时归因到多个变化。 | `explore_policy_order` 保证每轮最多一个策略探索，其它策略用默认或最佳动作。 | 已接入。 |
+| 显式/隐式反馈共同构造奖励 | RLHF、推荐排序和客服系统都会融合显式反馈、任务成功、延迟、成本。 | `RewardEngine` 拆成对话轮次/工具/记忆/延迟/反馈/视觉/模型/工具策略组件。 | 已接入规则版。 |
+| 偏好对导出做离线对齐 | OpenAI InstructGPT 使用人类偏好训练奖励模型并做 PPO；DPO 直接用 chosen/rejected 偏好对优化模型。 | `preference_builder.py` 只导出 chosen/rejected，供云端或离线环境人工复核后训练。 | 已导出，不在端侧训练。 |
+| SFT/DPO/LoRA/QLoRA 离线训练链路 | 工业 LLM 团队通常把训练数据、基础模型、adapter、评测结果和上线版本分开管理。 | `edge_models` 记录基础产物和 adapter 元数据，`export_post_training.py` 导出流程清单；训练和评测在外部执行。 | 已接入流程清单；训练未实现。 |
+| RL 平台化和模拟器 | Meta ReAgent、Google RecSim 强调离线回放、仿真和安全护栏。 | MOSS 暂不做重平台，只保留可回放日志、策略表和护栏；未来可加离线评估脚本。 | 部分具备基础数据。 |
+| 高风险动作规则优先 | 工业系统通常把支付、删除、发送等动作放在规则和人工确认前置层，不交给探索策略。 | `risk_level=high` 固定默认动作，不探索；工具确认护栏仍由代码强制。 | 已接入。 |
+| ReAct / LangGraph Agent 编排 | 工业 Agent 常用显式状态图或 Reason-Act-Observe 轨迹组织工具调用。 | 默认 `langgraph` 运行时；可选 `react` 运行时，最多一次工具调用并复用护栏/日志/奖励。 | 已接入受控版。 |
 
 参考资料：
 
@@ -389,7 +389,7 @@ recent_interrupt_rate
 last_user_feedback
 ```
 
-reward 信号：
+奖励信号：
 
 ```text
 用户没有打断
@@ -439,7 +439,7 @@ history_len
 recent_memory_helpful_rate
 ```
 
-reward 信号：
+奖励信号：
 
 ```text
 用户确认回答正确
@@ -505,7 +505,7 @@ last_vlm_success
 image_size_bucket
 ```
 
-reward 信号：
+奖励信号：
 
 ```text
 VLM 调用成功
@@ -524,7 +524,7 @@ VLM 延迟过高
 
 ### 4. 模型选择策略
 
-状态：当前 LLM 支持 Qwen、OpenAI Responses 和本地 OpenAI-compatible `chat/completions` provider；实际默认是 Qwen。
+状态：当前 LLM 支持 Qwen、OpenAI Responses 和本地 OpenAI 兼容 `chat/completions` 服务提供方；实际默认是 Qwen。
 
 目标：
 
@@ -558,7 +558,7 @@ last_provider_latency
 recent_provider_error_rate
 ```
 
-reward 信号：
+奖励信号：
 
 ```text
 任务成功
@@ -570,23 +570,23 @@ API 错误率
 
 风险：
 
-- 只用延迟做 reward 会让系统偏向低质量模型。
-- 只用成功做 reward 又可能导致成本失控。
-- 端侧小模型可能在延迟、内存和能力上不稳定，未验收前只能作为可选 profile。
+- 只用延迟做奖励会让系统偏向低质量模型。
+- 只用成功做奖励又可能导致成本失控。
+- 端侧小模型可能在延迟、内存和能力上不稳定，未验收前只能作为可选档位。
 
-建议 reward：
+建议奖励：
 
 ```text
 R = task_success - latency_penalty - cost_penalty - error_penalty
 ```
 
-### 4.1 端侧模型与 post-training workflow
+### 4.1 端侧模型与训练后工作流
 
 状态：当前已实现配置和导出接口，不执行训练。
 
 目标：
 
-- 把 pre-trained 量化模型、post-trained adapter、偏好对和策略日志串成可审计的数据链路。
+- 把预训练量化模型、后训练 adapter、偏好对和策略日志串成可审计的数据链路。
 - 支持未来在云端或离线训练机器做 SFT、DPO、LoRA、QLoRA。
 - 端侧只加载经过人工验收的量化模型或 adapter，不在 Orange Pi 上训练。
 
@@ -594,27 +594,27 @@ R = task_success - latency_penalty - cost_penalty - error_penalty
 
 | 文件 | 作用 |
 | --- | --- |
-| `configs/models.yaml` | `edge_models` 记录 `pretrained_quantized` 和 `post_trained_adapter` artifact；`post_training` 记录训练数据和导出目录。 |
-| `moss/llm/model_registry.py` | 读取 active artifact 和模型元数据。 |
-| `moss/evolve/post_training.py` | 生成 post-training manifest。 |
+| `configs/models.yaml` | `edge_models` 记录 `pretrained_quantized` 和 `post_trained_adapter` 产物；`post_training` 记录训练数据和导出目录。 |
+| `moss/llm/model_registry.py` | 读取启用的产物和模型元数据。 |
+| `moss/evolve/post_training.py` | 生成训练后流程清单。 |
 | `scripts/export_post_training.py` | 导出 `data/exports/post_training/post_training_manifest.json`。 |
 
 推荐离线路径：
 
 ```text
-turn/tool/reward 日志
+对话轮次/工具/奖励日志
   -> scripts/export_logs.py
   -> DPO chosen/rejected 偏好对
   -> scripts/export_post_training.py
   -> 云端或离线机器执行 SFT/DPO/LoRA/QLoRA
   -> 人工评测 adapter
-  -> 更新 edge_models artifact metadata
-  -> 小范围启用 model policy 的 local arm
+  -> 更新 edge_models 产物元数据
+  -> 小范围启用模型策略的 local 动作
 ```
 
 验收标准：
 
-- manifest 能说明 base artifact、偏好对数量、目标 runtime 和输出策略。
+- 训练后流程清单能说明基础产物、偏好对数量、目标运行时和输出策略。
 - 训练环境、训练参数、adapter 版本和评测结果必须在外部训练记录中留档。
 - adapter 未人工验收前保持 `enabled: false`。
 
@@ -663,7 +663,7 @@ network_available
 user_confirmation_available
 ```
 
-reward 信号：
+奖励信号：
 
 ```text
 工具成功
@@ -709,7 +709,7 @@ missing_slots
 risk_level
 ```
 
-reward 信号：
+奖励信号：
 
 ```text
 用户继续补充信息
@@ -754,7 +754,7 @@ user_prefers_brief
 time_of_day
 ```
 
-reward 信号：
+奖励信号：
 
 ```text
 用户是否打断
@@ -794,7 +794,7 @@ vlm_latency
 vision_task_type
 ```
 
-reward 信号：
+奖励信号：
 
 ```text
 VLM 描述准确
@@ -810,7 +810,7 @@ API 错误
 
 ### 9. 搜索和外部信息策略
 
-状态：当前 `weather` 和 `web_search` 还没有真实 provider。
+状态：当前 `weather` 和 `web_search` 还没有真实服务提供方。
 
 目标：
 
@@ -838,7 +838,7 @@ network_available
 recent_search_success_rate
 ```
 
-reward 信号：
+奖励信号：
 
 ```text
 答案是否过时
@@ -939,20 +939,20 @@ data/exports/preference_pairs/dpo_pairs.json
 只有满足以下条件后，才考虑 PPO 或类似方法：
 
 - 有大量高质量交互轨迹。
-- reward 已经过人工校准。
+- 奖励已经过人工校准。
 - 有稳定离线评估集。
 - 有云端训练环境。
 - 策略上线前有回放评估和回滚机制。
 
-## Reward 应该怎么扩展
+## 奖励应该怎么扩展
 
-当前 reward 只覆盖基础工程信号。后续应扩展为四类：
+当前奖励只覆盖基础工程信号。后续应扩展为四类：
 
 ```text
 R = R_task + R_style + R_cost + R_safety
 ```
 
-### 任务 reward
+### 任务奖励
 
 关注任务是否完成：
 
@@ -963,7 +963,7 @@ R = R_task + R_style + R_cost + R_safety
 没有遗漏必要工具
 ```
 
-### 风格 reward
+### 风格奖励
 
 关注用户是否喜欢表达方式：
 
@@ -974,7 +974,7 @@ R = R_task + R_style + R_cost + R_safety
 用户是否继续追问
 ```
 
-### 成本 reward
+### 成本奖励
 
 关注延迟、API 成本和资源消耗：
 
@@ -986,7 +986,7 @@ token 数
 图片大小
 ```
 
-### 安全 reward
+### 安全奖励
 
 关注是否越权或冒险：
 
@@ -1159,7 +1159,7 @@ use_vision_once
 
 后续无论做记忆策略、视觉策略、模型选择策略，建议都按同一个模板落地，避免每个策略各写一套。
 
-### 第 1 步：定义 policy scope
+### 第 1 步：定义策略范围
 
 先写清楚这个策略管什么，不管什么。
 
@@ -1210,9 +1210,9 @@ history_len_bucket=short
 qa|low|short
 ```
 
-### 第 4 步：定义 reward component
+### 第 4 步：定义奖励组件
 
-每个策略必须有自己的 reward component，不能只看总分。
+每个策略必须有自己的奖励组件，不能只看总分。
 
 示例：
 
@@ -1264,7 +1264,7 @@ data/memory/policies/vision_bandit.json
 epsilon 探索
 best arm 选择
 高风险默认策略
-reward 更新
+奖励更新
 不同 context 独立更新
 策略文件不存在时初始化
 ```
@@ -1307,23 +1307,23 @@ memory_bandit:
 | 任务 | 输入 | 输出 | 验收 |
 | --- | --- | --- | --- |
 | 反馈识别 | 用户文本 | `explicit_feedback` | 单测覆盖正负反馈。 |
-| reward 扩展 | feedback + turn result | reward components | `test_reward_engine.py` 通过。 |
+| 奖励扩展 | 反馈 + 对话轮次结果 | 奖励组件 | `test_reward_engine.py` 通过。 |
 | 日志字段扩展 | turn event | JSONL 新字段 | 日志不泄露 key，不影响主链路。 |
-| Contextual Bandit store | context + arm + reward | 分 context 的 policy JSON | `test_bandit.py` 覆盖不同 context。 |
-| memory policy | user_text + memory store | memory arm + context | 日志可见 `memory_policy_arm`。 |
-| vision policy | intent + trigger result | vision arm | fake VLM 下可跑通。 |
+| 上下文 Bandit 存储 | 上下文 + 动作 + 奖励 | 分上下文的策略 JSON | `test_bandit.py` 覆盖不同上下文。 |
+| 记忆策略 | 用户文本 + 记忆存储 | 记忆动作 + 上下文 | 日志可见 `memory_policy_arm`。 |
+| 视觉策略 | 意图 + 触发结果 | 视觉动作 | fake VLM 下可跑通。 |
 
 建议第一个落地 PR：
 
 ```text
-显式用户反馈 -> reward component -> 日志字段 -> 单元测试
+显式用户反馈 -> 奖励组件 -> 日志字段 -> 单元测试
 ```
 
 原因：
 
 - 不需要真实硬件。
 - 不需要真实模型 API。
-- 能直接提升 reward 质量。
+- 能直接提升奖励质量。
 - 后续所有 Bandit 都会受益。
 
 ## 不建议现在做的事
@@ -1345,12 +1345,12 @@ memory_bandit:
 3. 每轮记录 `style_arm`、`latency_ms`、`reward_total`。
 4. 运行 `python3 scripts/sync_policy.py` 查看 arm 价值。
 5. 运行 `python3 scripts/export_logs.py` 导出指标和偏好对。
-6. 人工检查 reward 是否符合直觉。
+6. 人工检查奖励是否符合直觉。
 
 成功标准：
 
 - 每个 arm 至少被试过。
-- reward component 能解释总分。
+- 奖励组件能解释总分。
 - 策略文件有变化。
 - 高风险任务不会被探索。
 - 主语音链路没有因为策略更新失败而中断。

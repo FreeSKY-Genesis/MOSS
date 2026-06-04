@@ -8,11 +8,11 @@
 | --- | --- | --- |
 | `config.py` | YAML 加载、项目路径解析、父目录创建 | 可用 |
 | `env.py` | 简单 `.env` 加载器 | 可用 |
-| `jsonx.py` | JSON helper | 简单实现 |
-| `retry.py` | retry helper | 简单实现 |
-| `ids.py` | ID helper | 简单实现 |
-| `timers.py` | 计时 helper | 简单实现 |
-| `audio_format.py` | 音频格式 helper | 简单实现 |
+| `jsonx.py` | JSON 辅助函数 | 简单实现 |
+| `retry.py` | 重试辅助函数 | 简单实现 |
+| `ids.py` | ID 辅助函数 | 简单实现 |
+| `timers.py` | 计时辅助函数 | 简单实现 |
+| `audio_format.py` | 音频格式辅助函数 | 简单实现 |
 
 ## 边界
 
@@ -21,21 +21,21 @@ utils 可以提供：
 - 配置加载。
 - 文件路径处理。
 - JSON 读写。
-- retry。
+- 重试。
 - ID。
-- timer。
+- 计时器。
 
 utils 不应提供：
 
-- LLM provider。
+- LLM 服务提供方。
 - 音频录制。
 - 摄像头访问。
-- Agent planning。
-- reward 计算。
+- Agent 规划。
+- 奖励计算。
 
 ## 近期任务
 
-1. 为 config loader 增加测试。
-2. 为 env loader 增加测试。
-3. 增加配置校验 helper。
+1. 为配置加载器增加测试。
+2. 为环境变量加载器增加测试。
+3. 增加配置校验辅助函数。
 4. 删除或迁移过于领域化的工具。

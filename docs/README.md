@@ -12,8 +12,8 @@
 6. `vision_pipeline.md`：按需视觉能力设计。
 7. `agent_design.md`：Agent planner、executor、工具协议和策略。
 8. `agent_topology.md`：LangGraph/ReAct 节点、工具、记忆、策略和日志的调用关系。
-9. `self_evolution_design.md`：自我进化边界、reward、Bandit 和离线偏好学习。
-10. `rl_practice_plan.md`：RL 实践路线、工业参考、Agent/RL 岗位技能映射、端侧模型 post-training workflow。
+9. `self_evolution_design.md`：自我进化边界、奖励、Bandit 和离线偏好学习。
+10. `rl_practice_plan.md`：RL 实践路线、工业参考、Agent/RL 岗位技能映射、端侧模型训练后工作流。
 11. `module_map.md`：代码模块地图和依赖方向。
 12. `development_workflow.md`：开发、测试、配置、文档和交付流程。
 13. `checklists.md`：各阶段验收清单。
@@ -28,7 +28,7 @@
 | 了解当前真实状态 | `project_status.md`、`module_map.md`、`PROJECT.md` |
 | 跑主语音链路 | `audio_pipeline.md`、根目录 `README.md`、`configs/README.md` |
 | 改 Agent / ReAct / 工具 | `agent_design.md`、`agent_topology.md`、`moss/agent/README.md` |
-| 改 RL / reward / policy | `self_evolution_design.md`、`rl_practice_plan.md`、`moss/evolve/README.md` |
+| 改 RL / 奖励 / 策略 | `self_evolution_design.md`、`rl_practice_plan.md`、`moss/evolve/README.md` |
 | 改本地/端侧模型 | `architecture.md`、`rl_practice_plan.md`、`moss/llm/README.md`、`configs/README.md` |
 | 做板端迁移准备 | `orange_pi_zero3_setup.md`、`hardware_setup.md` |
 

@@ -34,7 +34,7 @@
 - 真实低功耗 Wake Word 模型。
 - 流式 STT；当前不保留空占位文件。
 - 流式 TTS；当前不保留空占位文件。
-- 云端 STT/TTS fallback。
+- 云端 STT/TTS 降级路径。
 
 ## 当前流程
 
@@ -101,7 +101,7 @@ WakeWordGate.wait()
 
 ### TTS 后端不稳定
 
-`pyttsx3_file` 在不同系统上表现不一致，可能无法生成 WAV。`pyttsx3_say` 在 macOS 上也可能无法稳定切换到中文 voice。开发机可用 `macos_say` 配合 `tts.voice_name` 使用系统中文语音；当前 `macos_say` 会先生成 WAV 再交给播放器，从而支持语音或回车打断。板端需要后续接入云端或本地 TTS provider。
+`pyttsx3_file` 在不同系统上表现不一致，可能无法生成 WAV。`pyttsx3_say` 在 macOS 上也可能无法稳定切换到中文语音。开发机可用 `macos_say` 配合 `tts.voice_name` 使用系统中文语音；当前 `macos_say` 会先生成 WAV 再交给播放器，从而支持语音或回车打断。板端需要后续接入云端或本地 TTS 服务提供方。
 
 ### 打断误触发
 
@@ -114,7 +114,7 @@ WakeWordGate.wait()
 
 ### STT 性能风险
 
-Mac 开发阶段默认使用 faster-whisper `small/int8`，比 `tiny` 更准但更慢。Orange Pi Zero 3 上如果延迟过高，可临时改回 `base` 或 `tiny`，未来需要云端 STT fallback。
+Mac 开发阶段默认使用 faster-whisper `small/int8`，比 `tiny` 更准但更慢。Orange Pi Zero 3 上如果延迟过高，可临时改回 `base` 或 `tiny`，未来需要云端 STT 降级路径。
 
 ### STT mel 特征 warning
 
@@ -151,7 +151,7 @@ faster-whisper 可能输出繁体中文。当前配置通过 `initial_prompt: "�
 - mock `sounddevice.InputStream`
 - mock `sounddevice.OutputStream`
 - 构造 numpy 音频数组测试 `EnergyVAD.rms()` 和 `is_speech()`
-- 测试 STT/TTS backend 分支选择
+- 测试 STT/TTS 后端分支选择
 - 测试缺依赖时错误信息是否清晰
 
 ## 后续演进
@@ -159,7 +159,7 @@ faster-whisper 可能输出繁体中文。当前配置通过 `initial_prompt: "�
 完成当前音频链路验收后再考虑：
 
 - 接入 openWakeWord 或其他轻量唤醒模型。
-- 增加云端 STT fallback。
+- 增加云端 STT 降级路径。
 - 增加流式 STT partial。
 - 增加分句流式 TTS。
 - 把打断事件写入日志系统。

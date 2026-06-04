@@ -11,7 +11,7 @@ MOSS 是一个先在 Mac 端开发验证、后续迁移到 Orange Pi Zero 3 的�
 ```text
 边缘端：麦克风 / 摄像头 / 扬声器 / VAD / 缓存 / 日志 / 轻量策略选择 / 可选本地小模型推理服务
 云端：STT / LLM / VLM / TTS 等高成本模型能力
-后续：基于日志、reward、Bandit、DPO 数据和 post-training manifest 做策略自我优化与离线对齐
+后续：基于日志、奖励、Bandit、DPO 数据和训练后流程清单做策略自我优化与离线对齐
 ```
 
 当前优先级是：**先把 Mac 端整条链路跑顺，再迁移到 Orange Pi。**
@@ -23,18 +23,18 @@ MOSS 是一个先在 Mac 端开发验证、后续迁移到 Orange Pi Zero 3 的�
 | 语音主链路 | 已实现并确认跑通 | 录音 -> STT -> Qwen LLM -> TTS/播放。 |
 | VAD 自动录音 | 已有代码，用户本地验证过 | 用能量阈值判断说话起止。 |
 | faster-whisper STT | 已接入 | 当前配置使用 `small`，输出简体中文。 |
-| Qwen LLM | 已接入 | 默认 provider 是 Qwen DashScope。 |
+| Qwen LLM | 已接入 | 默认服务提供方是 Qwen DashScope。 |
 | OpenAI/ChatGPT 接口 | 已接入 | 走 OpenAI Responses API，默认低延迟配置。 |
 | TTS | 已接入 | Mac 默认使用 `macos_say`。 |
 | 摄像头/VLM | 框架已实现，真实链路待持续验收 | OpenCV 抓帧、Pillow 压缩、VLM `chat_completions`。 |
-| Agent 工具系统 | LangGraph/ReAct/LLM Planner 框架已实现，长链路待验收 | Planner、Executor、工具注册、结构化结果、guardrails、本地 eval。 |
+| Agent 工具系统 | LangGraph/ReAct/LLM 规划器框架已实现，长链路待验收 | 规划器、执行器、工具注册、结构化结果、输入护栏、本地评测。 |
 | 记忆系统 | 框架已实现 | JSONL 长期事实、偏好记忆、短期记忆、轻量 lexical 检索。 |
-| 日志系统 | 已实现基础版 | turn/tool/reward JSONL 日志。 |
-| SQLite 初始化 | 已实现 | `init_db.py` 执行 migrations。 |
-| Reward/Bandit | 已实现多策略基础版 | 优化 style、memory、vision、model、tool、clarify、proactive policy。 |
+| 日志系统 | 已实现基础版 | 对话轮次/工具/奖励 JSONL 日志。 |
+| SQLite 初始化 | 已实现 | `init_db.py` 执行迁移。 |
+| 奖励/Bandit | 已实现多策略基础版 | 优化风格、记忆、视觉、模型、工具、澄清和主动性策略。 |
 | DPO 数据导出 | 已实现基础版 | 从日志导出 preference pairs。 |
-| 端侧模型工程 | 基础接口已实现，真实模型效果待验收 | 本地 chat/completions client、模型 artifact registry、post-training manifest。 |
-| Deploy/Edge Health | 暂不实现 | 等 Mac 端稳定后再迁移。 |
+| 端侧模型工程 | 基础接口已实现，真实模型效果待验收 | 本地 chat/completions 客户端、模型产物登记表、训练后流程清单。 |
+| 部署/边缘健康检查 | 暂不实现 | 等 Mac 端稳定后再迁移。 |
 
 ## 环境准备
 
@@ -150,7 +150,7 @@ scripts/run_dev.py
   -> Agent 或 LLM 生成回复
   -> TTS 合成语音
   -> 播放回复
-  -> 记录日志和 reward
+  -> 记录日志和奖励
   -> 更新 Bandit 策略
 ```
 
@@ -182,8 +182,8 @@ user_text
   |
   +--> AgentController enabled
   |      |
-  |      +--> LangGraph runtime 编排 turn 状态
-  |      +--> LLMPlanner 判断 direct/tool/vision/clarify
+  |      +--> LangGraph 运行时编排对话轮次状态
+  |      +--> LLMPlanner 判断直接回答/工具/视觉/澄清
   |      +--> Memory 读取事实/偏好
   |      +--> ToolExecutor 可选执行工具
   |      +--> LLMRouter 调 Qwen/OpenAI
@@ -217,26 +217,26 @@ AudioPlayer 播放
 | --- | --- | --- |
 | `configs/dev.yaml` | 运行模式和路径 | `listen_mode: vad`，`interrupt_enabled: true`。 |
 | `configs/audio.yaml` | 录音、VAD、语音唤醒、STT、TTS | wakeword=`moss`，wakeword_vad 短录音，STT=`faster_whisper small`，TTS=`macos_say`。 |
-| `configs/models.yaml` | LLM provider | 默认 `qwen`，模型 `qwen-plus`。 |
-| `configs/agent.yaml` | Agent、LangGraph runtime、LLM planner、记忆、工具 | `agent.enabled: true`，weather/search 暂禁用。 |
+| `configs/models.yaml` | LLM 服务提供方 | 默认 `qwen`，模型 `qwen-plus`。 |
+| `configs/agent.yaml` | Agent、LangGraph 运行时、LLM 规划器、记忆、工具 | `agent.enabled: true`，weather/search 暂禁用。 |
 | `configs/vision.yaml` | 摄像头、图片处理、VLM | camera=`opencv`，preprocess=`pillow`，VLM=`chat_completions`。 |
-| `configs/logging.yaml` | 事件日志 | turn/tool/reward JSONL 路径。 |
-| `configs/rewards.yaml` | Reward 和 Bandit | arms=`brief/balanced/detailed`。 |
-| `configs/edge.yaml` | 板端预留 | 当前不实现 edge health。 |
+| `configs/logging.yaml` | 事件日志 | 对话轮次/工具/奖励 JSONL 路径。 |
+| `configs/rewards.yaml` | 奖励和 Bandit | 已配置风格、记忆、视觉、模型、工具、澄清和主动性多策略动作。 |
+| `configs/edge.yaml` | 板端预留 | 当前不实现边缘健康检查。 |
 
 ## 模块地图
 
 ```text
 moss/
   core/       会话、上下文、状态机
-  audio/      录音、播放、VAD、STT、TTS、唤醒 gate
-  llm/        Qwen/OpenAI provider、router、prompt
+  audio/      录音、播放、VAD、STT、TTS、唤醒门控
+  llm/        Qwen/OpenAI 服务提供方、路由、提示词
   vision/     摄像头、图片预处理、VLM、视觉触发
-  agent/      LangGraph runtime、LLM Planner、Executor、工具、回复构建、策略接入
-  memory/     短期记忆、长期事实、偏好记忆、JSONL store
-  logging/    turn/tool 事件日志、指标、读取工具
-  storage/    SQLite store 和 migrations
-  evolve/     reward、Bandit、policy store、DPO 偏好对
+  agent/      LangGraph 运行时、LLM 规划器、执行器、工具、回复构建、策略接入
+  memory/     短期记忆、长期事实、偏好记忆、JSONL 存储
+  logging/    对话轮次/工具事件日志、指标、读取工具
+  storage/    SQLite 存储和迁移
+  evolve/     奖励、Bandit、策略存储、DPO 偏好对
   utils/      config、env、json、路径等通用工具
   edge/       暂不实现
 ```
@@ -256,11 +256,11 @@ scripts
 
 重要边界：
 
-- `core` 不直接依赖硬件和 provider。
+- `core` 不直接依赖硬件和服务提供方。
 - `agent` 不直接操作麦克风、摄像头或扬声器。
 - `vision` 只按需抓帧，不常开视频上传。
 - `logging` 写失败不应打断主链路。
-- `evolve` 只做轻量策略优化和训练 manifest 导出，不做端侧大模型训练。
+- `evolve` 只做轻量策略优化和训练后流程清单导出，不做端侧大模型训练。
 
 ## 已经实现的关键能力
 
@@ -297,7 +297,7 @@ openai:
   text_verbosity: "low"
 ```
 
-`LLMRouter` 是惰性初始化：创建 router 时不读 key，真正调用模型时才读当前 provider key。
+`LLMRouter` 是惰性初始化：创建路由时不读 key，真正调用模型时才读当前服务提供方的 key。
 
 ### 3. 视觉链路
 
@@ -343,10 +343,10 @@ AgentController 负责把普通聊天升级为“可规划、可调用工具、�
 | `note` | 可用 | 写入 JSONL 笔记。 |
 | `reminder` | 可用 | 写入 JSONL 提醒草稿。 |
 | `camera_describe` | 框架可用 | 抓图并调用 VLM。 |
-| `weather` | 未配置真实 provider | 当前返回 `not_configured`。 |
-| `web_search` | 未配置真实 provider | 当前返回 `not_configured`。 |
+| `weather` | 未配置真实服务提供方 | 当前返回 `not_configured`。 |
+| `web_search` | 未配置真实服务提供方 | 当前返回 `not_configured`。 |
 
-Planner 当前是轻量规则版：
+规划器当前默认使用 LLM 输出结构化决策；旧规则规划器只在手动配置 `planner.provider: "rule"` 时用于离线调试：
 
 ```text
 vision 关键词 -> camera_describe
@@ -355,7 +355,7 @@ vision 关键词 -> camera_describe
 天气/下雨 -> weather
 搜索/最新 -> web_search
 系统状态 -> system_status
-其他 -> direct answer 或 chat
+其他 -> 直接回答或普通聊天
 ```
 
 ### 5. 记忆系统
@@ -416,12 +416,12 @@ RewardEngine
   -> 根据一轮对话结果打分
 
 EpsilonGreedyBandit
-  -> 按 context 选择各 policy arm
-  -> 根据 reward 更新 arm value
+  -> 按上下文选择各策略动作
+  -> 根据奖励更新动作价值
 
 RLPolicyManager
-  -> 统一管理 style/memory/vision/model/tool/clarify/proactive
-  -> 每轮最多一个 policy 探索
+  -> 统一管理风格/记忆/视觉/模型/工具/澄清/主动性
+  -> 每轮最多一个策略探索
 
 PolicyStore
   -> 保存到 data/memory/policies/*_bandit.json
@@ -430,10 +430,10 @@ PreferenceBuilder
   -> 从日志导出 DPO chosen/rejected 数据
 
 PostTrainingManifest
-  -> 导出 base artifact、偏好对数量和 adapter 输出策略
+  -> 导出基础产物、偏好对数量和 adapter 输出策略
 ```
 
-当前 reward：
+当前奖励权重：
 
 ```yaml
 turn_success: 1.0
@@ -447,7 +447,7 @@ memory_used: 0.1
 策略更新图：
 
 ```text
-Agent 选择多个 policy arm
+Agent 选择多个策略动作
   -> LLM 回复
   -> TurnLogEvent
   -> RewardEngine 计算 reward_total
@@ -483,7 +483,7 @@ docs/rl_practice_plan.md
 | `data/cache/tts/` | TTS 输出缓存。 |
 | `data/cache/image/` | 摄像头抓帧和预处理图片。 |
 | `data/db/` | SQLite 数据库。 |
-| `data/logs/` | turn/tool/reward 日志。 |
+| `data/logs/` | 对话轮次/工具/奖励日志。 |
 | `data/memory/` | 记忆、笔记、提醒、策略文件。 |
 | `data/exports/` | 指标、DPO 偏好对等导出。 |
 
@@ -507,7 +507,7 @@ Memory
 Event logger
 Reward engine
 Bandit
-Storage migrations
+Storage 迁移
 日志导出
 .env 加载
 脚本环境加载约束
@@ -519,7 +519,7 @@ Storage migrations
 python3 -m pytest -q
 ```
 
-当前硬件链路仍靠 smoke script：
+当前硬件链路仍靠冒烟检查脚本：
 
 ```bash
 python3 scripts/check_audio.py
@@ -532,36 +532,36 @@ python3 scripts/check_camera.py
 ### 已经做了
 
 - Mac 端主语音链路。
-- Qwen LLM 和 OpenAI Responses client。
+- Qwen LLM 和 OpenAI Responses 客户端。
 - STT 简体中文后处理。
 - 摄像头/VLM 框架。
 - Agent 工具框架。
 - 本地记忆框架。
 - 结构化 JSONL 日志。
-- SQLite migrations。
-- Reward/Contextual Bandit 多策略闭环。
+- SQLite 迁移。
+- 奖励/上下文 Bandit 多策略闭环。
 - DPO 偏好对导出。
-- post-training manifest 导出。
+- 训练后流程清单导出。
 
 ### 待验证
 
 - 真实摄像头 + 真实 VLM 的长期稳定性。
 - `agent.enabled=true` 后连续多轮语音主链路。
 - VAD 和播放打断在不同环境下的稳定性。
-- Reward 权重是否符合真实用户反馈。
+- 奖励权重是否符合真实用户反馈。
 - 多策略 Bandit 是否真的改善体验。
-- 本地/端侧小模型的延迟、质量、内存占用和 fallback 策略。
-- post-trained adapter 对 MOSS 任务是否有稳定收益。
+- 本地/端侧小模型的延迟、质量、内存占用和降级策略。
+- 后训练 adapter 对 MOSS 任务是否有稳定收益。
 
 ### 当前不做
 
-- Orange Pi deploy 脚本。
+- Orange Pi 部署脚本。
 - systemd service。
-- edge health。
+- 边缘健康检查。
 - 端侧大模型训练。
 - PPO/GRPO 主流程。
 - 未验收 adapter 自动上线。
-- 真实 weather/search provider。
+- 真实 weather/search 服务提供方。
 
 ## 给新同学的阅读顺序
 
@@ -575,7 +575,7 @@ python3 scripts/check_camera.py
 6. `docs/agent_design.md`：Agent 和工具。
 7. `docs/agent_topology.md`：Agent 节点和图结构。
 8. `docs/vision_pipeline.md`：视觉按需链路。
-9. `docs/rl_practice_plan.md`：RL 实践路线、岗位技能映射和端侧模型 workflow。
+9. `docs/rl_practice_plan.md`：RL 实践路线、岗位技能映射和端侧模型工作流。
 10. 目标目录下的 `AGENT.md`：修改规则。
 
 ## 一次完整讲解可以这样说
@@ -585,7 +585,7 @@ python3 scripts/check_camera.py
 ```text
 MOSS 是一个 Mac 端先跑通、未来迁移到 Orange Pi 的桌面多模态 Agent。
 当前主链路已经能做到录音、VAD、STT、Qwen LLM、TTS 和播放。
-在主链路外，我们已经搭了视觉、LangGraph/ReAct Agent、工具、记忆、eval、日志、SQLite、reward、contextual Bandit、DPO 数据导出和 post-training manifest。
-现在系统最重要的方向是 RL 和 Agent 工程实践：先用多策略 Contextual Bandit 优化低风险策略，比如回答长度、记忆使用、是否调用 VLM、模型 profile、工具确认和澄清；离线侧只导出 DPO/LoRA/QLoRA 所需数据和 manifest。
-项目暂时不做 deploy、edge health、PPO 和端侧训练，先在 Mac 端把链路、日志、reward、eval 和本地模型 fallback 跑稳定。
+在主链路外，我们已经搭了视觉、LangGraph/ReAct Agent、工具、记忆、评测、日志、SQLite、奖励、上下文 Bandit、DPO 数据导出和训练后流程清单。
+现在系统最重要的方向是 RL 和 Agent 工程实践：先用多策略上下文 Bandit 优化低风险策略，比如回答长度、记忆使用、是否调用 VLM、模型档位、工具确认和澄清；离线侧只导出 DPO/LoRA/QLoRA 所需数据和流程清单。
+项目暂时不做部署、边缘健康检查、PPO 和端侧训练，先在 Mac 端把链路、日志、奖励、评测和本地模型降级路径跑稳定。
 ```

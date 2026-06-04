@@ -1,8 +1,8 @@
-# agent Agent 编排模块
+# agent 智能体编排模块
 
-`moss/agent/` 负责语义规划、工具执行、策略选择、记忆接入和回复构建。当前已从纯关键词规则升级为 LangChain/LangGraph 优先的 Agent 编排：`AgentController` 仍是主链路入口，内部可通过 `configs/agent.yaml` 选择 `langgraph`、`react` 或 `legacy` runtime。
+`moss/agent/` 负责语义规划、工具执行、策略选择、记忆接入和回复构建。当前已从纯关键词规则升级为 LangChain/LangGraph 优先的 Agent 编排：`AgentController` 仍是主链路入口，内部可通过 `configs/agent.yaml` 选择 `langgraph`、`react` 或 `legacy` 运行时。
 
-默认配置使用 `planner.provider: llm` 且 `fallback: none`：行为、工具和视觉调用判断由 LLM 输出结构化 `PlanDecision`。旧规则 planner 只在手动配置 `provider: "rule"` 时用于离线调试。安全边界仍由代码强约束，不交给 LLM。
+默认配置使用 `planner.provider: llm` 且 `fallback: none`：行为、工具和视觉调用判断由 LLM 输出结构化 `PlanDecision`。旧规则规划器只在手动配置 `provider: "rule"` 时用于离线调试。安全边界仍由代码强约束，不交给 LLM。
 
 ## 目标职责
 
@@ -20,14 +20,14 @@
 | 文件 | 目标职责 | 当前状态 |
 | --- | --- | --- |
 | `controller.py` | Agent 总控入口，保持 `handle_turn()` 公共接口 | 可用 |
-| `graph_runtime.py` | LangGraph 状态图，编排 memory/planner/tool/LLM/logging/reward | 已实现，单元和 smoke 已跑通，长语音链路待验收 |
-| `react_runtime.py` | 受控 ReAct runtime，执行 Reason -> Act -> Observe -> Final | 可用，长语音链路待验收 |
-| `graph_state.py` | LangGraph turn 状态结构 | 可用 |
-| `chains.py` | LangChain prompt / runnable / JSON parser 链 | 可用 |
-| `llm_planner.py` | 基于 LangChain runnable 的 LLM 结构化 Planner，输出 `PlanDecision` | 可用 |
+| `graph_runtime.py` | LangGraph 状态图，编排记忆、规划、工具、LLM、日志和奖励 | 已实现，单元和冒烟检查已跑通，长语音链路待验收 |
+| `react_runtime.py` | 受控 ReAct 运行时，执行 Reason -> Act -> Observe -> Final | 可用，长语音链路待验收 |
+| `graph_state.py` | LangGraph 对话轮次状态结构 | 可用 |
+| `chains.py` | LangChain 提示词 / runnable / JSON 解析链 | 可用 |
+| `llm_planner.py` | 基于 LangChain runnable 的 LLM 结构化规划器，输出 `PlanDecision` | 可用 |
 | `memory_extractor.py` | 基于 LangChain runnable 的结构化记忆写入判断 | 可用 |
 | `langchain_tools.py` | 返回 LangChain `BaseTool` 工具列表的兼容入口 | 可用 |
-| `planner.py` | 旧规则 Planner，仅手动离线调试使用 | 兼容保留 |
+| `planner.py` | 旧规则规划器，仅手动离线调试使用 | 兼容保留 |
 | `executor.py` | 基于 LangGraph `ToolNode` 的工具执行统一入口，保留结构化错误处理 | 可用 |
 | `intent.py` | 旧规则意图识别 | 兼容保留 |
 | `tool_policy.py` | 工具策略结构 | 简单实现 |
@@ -39,19 +39,19 @@
 
 ```text
 START
-  -> plan              # LangChain runnable structured planner
-  -> apply_style       # 选择 RL policy arms 并应用风格/视觉/澄清 guard
-  -> load_memory       # 按 memory arm 读取长期事实/偏好
+  -> plan              # LangChain runnable 结构化规划器
+  -> apply_style       # 选择 RL 策略动作并应用风格/视觉/澄清护栏
+  -> load_memory       # 按记忆策略动作读取长期事实/偏好
   -> route
       -> clarify
       -> vision_disabled
       -> execute_tool
       -> direct_answer
-  -> finalize          # memory write、turn log、reward、policy update
+  -> finalize          # 写记忆、写轮次日志、计算奖励、更新策略
   -> END
 ```
 
-LLM 负责语义判断、工具参数提取和记忆写入判断，例如是否需要搜索、记录、提醒、视觉描述，以及是否应保存长期事实或偏好。Planner 和记忆抽取使用 LangChain `ChatPromptTemplate`、`Runnable` 和 `JsonOutputParser`；工具类继承 LangChain `BaseTool`，执行时进入 LangGraph `ToolNode`。代码负责确定性 guard，例如工具是否存在、视觉是否启用、是否需要确认、日志和 reward 写入。
+LLM 负责语义判断、工具参数提取和记忆写入判断，例如是否需要搜索、记录、提醒、视觉描述，以及是否应保存长期事实或偏好。规划器和记忆抽取使用 LangChain `ChatPromptTemplate`、`Runnable` 和 `JsonOutputParser`；工具类继承 LangChain `BaseTool`，执行时进入 LangGraph `ToolNode`。代码负责确定性护栏，例如工具是否存在、视觉是否启用、是否需要确认、日志和奖励写入。
 
 ## 配置项
 
@@ -83,14 +83,14 @@ memory:
 ## 后续任务
 
 1. 做 10-20 轮真实语音主链路验收。
-2. 增加 LangGraph checkpoint 和 human-in-the-loop interrupt，用于高风险确认。
-3. 为 weather/web_search 配置真实 provider。
+2. 增加 LangGraph 检查点和人工确认中断，用于高风险确认。
+3. 为 weather/web_search 配置真实服务提供方。
 4. 增加工具超时和并行工具调用。
 
 ## 设计注意
 
 Agent 不应该直接操作麦克风、摄像头、音箱。它应该调用 audio/vision/tool 接口。
 
-高风险动作必须确认，且不允许 Bandit 探索。即使工具类没有显式设置 `requires_confirmation`，只要 LLM planner 输出 `risk_level: high`，执行层也会拒绝自动执行。LLM 不能绕过确认、provider 配置、视觉开关和工具注册表。
+高风险动作必须确认，且不允许 Bandit 探索。即使工具类没有显式设置 `requires_confirmation`，只要 LLM 规划器输出 `risk_level: high`，执行层也会拒绝自动执行。LLM 不能绕过确认、服务提供方配置、视觉开关和工具注册表。
 
 工具调用回合默认不额外写长期记忆，避免把一次性任务误写成事实或偏好；如确实需要，可把 `memory.extractor.write_on_tool_turn` 改为 `true`。

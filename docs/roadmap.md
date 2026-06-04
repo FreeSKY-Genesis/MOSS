@@ -86,7 +86,7 @@ MOSS 后续开发应采用小步验收路线。每个阶段只解决一个主要
 
 - 开发机和 Orange Pi 均能抓取单帧。
 - 图像尺寸和文件大小受控。
-- VLM provider 失败时主流程不崩溃。
+- VLM 服务提供方失败时主流程不崩溃。
 - “看看这个”类指令可稳定得到图像相关回答。
 
 ## Agent 工具系统
@@ -97,7 +97,7 @@ MOSS 后续开发应采用小步验收路线。每个阶段只解决一个主要
 
 - MOSS 能判断直接回答、追问澄清或调用工具。
 - 工具调用有统一协议和结构化结果。
-- 可选使用受控 ReAct runtime 做 Reason -> Act -> Observe -> Final 工具流程。
+- 可选使用受控 ReAct 运行时做 Reason -> Act -> Observe -> Final 工具流程。
 
 范围：
 
@@ -177,12 +177,12 @@ MOSS 后续开发应采用小步验收路线。每个阶段只解决一个主要
 验收标准：
 
 - turn/tool 级日志完整。
-- reward 由可解释组件组成。
+- 奖励由可解释组件组成。
 - style、memory、vision、model、tool、clarify、proactive 策略变化能从日志解释。
 - DPO 偏好对可离线导出。
 - 高风险任务不探索。
-- 每轮最多一个 policy 走探索，避免 reward 归因混乱。
-- 风格 reward 不盖过任务 reward。
+- 每轮最多一个策略走探索，避免奖励归因混乱。
+- 风格奖励不盖过任务奖励。
 
 当前不实现：
 
@@ -192,14 +192,14 @@ MOSS 后续开发应采用小步验收路线。每个阶段只解决一个主要
 
 ## 端侧模型工程
 
-状态：配置、路由和 manifest 基础已实现，真实模型效果待验收。
+状态：配置、路由和训练后流程清单基础已实现，真实模型效果待验收。
 
 目标：
 
-- 允许 Mac 端用本地 OpenAI-compatible 服务验证小模型推理。
-- 为 Orange Pi 端保留量化模型或云端 fallback 的选择空间。
-- 记录 pre-trained 量化模型和 post-trained adapter 的元数据。
-- 把 DPO 偏好对和模型 registry 串成 post-training manifest，供云端或离线训练机器使用。
+- 允许 Mac 端用本地 OpenAI 兼容服务验证小模型推理。
+- 为 Orange Pi 端保留量化模型或云端降级路径的选择空间。
+- 记录预训练量化模型和后训练 adapter 的元数据。
+- 把 DPO 偏好对和模型登记表串成训练后流程清单，供云端或离线训练机器使用。
 
 范围：
 
@@ -212,10 +212,10 @@ MOSS 后续开发应采用小步验收路线。每个阶段只解决一个主要
 
 验收标准：
 
-- `llm.provider=local` / `ollama` / `llama_cpp` 时能构造本地 chat/completions client。
+- `llm.provider=local` / `ollama` / `llama_cpp` 时能构造本地 chat/completions 客户端。
 - 无 API key 的本地服务不会发送 Authorization header。
-- `edge_models` 能列出 active artifact。
-- `scripts/export_post_training.py` 能导出 manifest，且不会训练模型、下载权重或访问真实 provider。
+- `edge_models` 能列出启用的模型产物。
+- `scripts/export_post_training.py` 能导出训练后流程清单，且不会训练模型、下载权重或访问真实服务提供方。
 - 真实小模型在 Mac 和 Orange Pi 上的延迟、内存和回答质量需要单独记录，未验收前不能写成稳定能力。
 
 ## Orange Pi 部署
@@ -241,14 +241,14 @@ MOSS 后续开发应采用小步验收路线。每个阶段只解决一个主要
 
 验收标准：
 
-- systemd service 可启动、停止、重启。
+- systemd 服务可启动、停止、重启。
 - 断网、设备缺失、API 失败有清晰错误。
 - 日志写入 `data/logs/`。
 - 重启后不丢关键状态。
 
 ## 总体推进原则
 
-- 每个阶段必须有测试或 smoke script。
+- 每个阶段必须有测试或冒烟检查脚本。
 - 每个阶段必须更新文档。
 - 不跨阶段引入高复杂度模块。
 - 优先让系统“稳定可用”，再让系统“聪明”。

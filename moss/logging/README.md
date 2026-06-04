@@ -1,14 +1,14 @@
 # logging 日志模块
 
-`moss/logging/` 负责 turn 级事件日志、工具事件日志、日志读取和基础指标。当前 Mac 端已实现 JSONL 落盘，供 reward、Bandit 和未来 DPO 偏好对构建使用。
+`moss/logging/` 负责对话轮次级事件日志、工具事件日志、日志读取和基础指标。当前 Mac 端已实现 JSONL 落盘，供奖励、Bandit 和未来 DPO 偏好对构建使用。
 
 ## 当前实现
 
 | 文件 | 职责 | 状态 |
 | --- | --- | --- |
-| `schemas.py` | `TurnLogEvent`、`ToolLogEvent` schema | 可用 |
+| `schemas.py` | `TurnLogEvent`、`ToolLogEvent` 结构定义 | 可用 |
 | `log_writer.py` | JSONL 写入、敏感字段脱敏、文本截断 | 可用 |
-| `event_logger.py` | 主链路 turn/tool 事件写入 | 可用 |
+| `event_logger.py` | 主链路对话轮次/工具事件写入 | 可用 |
 | `log_reader.py` | JSONL 读取 | 可用 |
 | `metrics.py` | turn 数、错误数、工具调用数统计 | 可用 |
 

@@ -87,9 +87,9 @@ python scripts/run_edge.py
 
 ## 当前缺口
 
-- deploy 脚本尚未创建。
-- service 文件尚未创建。
-- edge health check 未实现。
+- 部署脚本尚未创建。
+- 服务文件尚未创建。
+- 边缘健康检查未实现。
 - check_camera 已有脚本，但 Orange Pi 真机摄像头仍需验收。
 - run_edge 仍复用 run_dev。
 

@@ -5,12 +5,12 @@ MOSS 的自我进化不是在 Orange Pi Zero 3 上训练大模型，而是让系
 ## 核心原则
 
 - 先优化任务成功，再优化表达风格。
-- 先做可解释策略，不做黑盒 reward。
-- 先记录日志，再计算 reward。
-- 先实现 reward，再实现 Bandit。
+- 先做可解释策略，不做黑盒奖励。
+- 先记录日志，再计算奖励。
+- 先实现奖励，再实现 Bandit。
 - 高风险动作不探索。
-- 风格 reward 不能盖过任务 reward。
-- 参考工业 contextual bandit 做法，记录 policy、arm、context、reward、propensity，便于离线回放评估。
+- 风格奖励不能盖过任务奖励。
+- 参考工业上下文 Bandit 做法，记录策略、动作、上下文、奖励和选择概率，便于离线回放评估。
 
 ## 工业实现参考边界
 
@@ -20,7 +20,7 @@ MOSS 借鉴工业界的 RL 工程形态，但不照搬大规模训练系统：
 - 像推荐/广告系统一样记录 action probability，也就是 `propensity`，为后续 IPS/DR 离线评估预留数据。
 - 像 RLHF/DPO 工作流一样导出 chosen/rejected 偏好对，但训练只放在云端或离线环境，不进入 Mac/Orange Pi 主链路。
 - 像 ReAgent/RecSim 一样重视离线回放和安全 guard；MOSS 当前只实现最小数据基础，不做复杂平台。
-- 高风险动作永远规则优先，不能靠 reward 扣分事后修正。
+- 高风险动作永远规则优先，不能靠奖励扣分事后修正。
 
 ## 两条优化线
 
@@ -36,12 +36,12 @@ MOSS 借鉴工业界的 RL 工程形态，但不照搬大规模训练系统：
 Mac 端当前实现：
 
 - Event Logger。
-- Reward Engine。
-- Policy Store。
-- Contextual epsilon-greedy Bandit。
+- 奖励引擎。
+- 策略存储。
+- 上下文 epsilon-greedy Bandit。
 - RLPolicyManager 多策略选择。
 - 本地策略表持久化。
-- 显式反馈 reward 识别。
+- 显式反馈奖励识别。
 - DPO 偏好对导出。
 
 后续云端预留：
@@ -56,8 +56,8 @@ Mac 端当前实现：
 
 - 端侧大模型训练。
 - PPO/GRPO 主流程。
-- 自动修改系统 prompt 后立即上线。
-- 没有解释的综合 reward。
+- 自动修改系统提示词后立即上线。
+- 没有解释的综合奖励。
 
 ## 状态特征
 
@@ -85,7 +85,7 @@ Bandit 可使用的上下文特征：
 
 ## 动作空间
 
-### 工具策略 arms
+### 工具策略动作
 
 - `planner`
 - `tool_fast`
@@ -93,7 +93,7 @@ Bandit 可使用的上下文特征：
 - `tool_minimal`
 - `ask_first`
 
-### 风格策略 arms
+### 风格策略动作
 
 回答长度：
 
@@ -134,17 +134,17 @@ Bandit 可使用的上下文特征：
 - `strong`
 
 每轮只探索一个变量，不要同时改工具策略、回答长度、语气和主动性，否则无法归因。
-当前由 `configs/rewards.yaml` 的 `explore_policy_order` 控制：第一个启用 policy 可探索，其它 policy 只用默认或当前最优 arm。
+当前由 `configs/rewards.yaml` 的 `explore_policy_order` 控制：第一个启用策略可探索，其它策略只用默认或当前最优动作。
 
-## Reward 设计
+## 奖励设计
 
-建议总 reward：
+建议总奖励：
 
 ```text
 R = R_task + 0.5 * R_style + 0.3 * R_cost + R_explicit
 ```
 
-### 任务 reward
+### 任务奖励
 
 | 事件 | 分数 |
 | --- | --- |
@@ -157,7 +157,7 @@ R = R_task + 0.5 * R_style + 0.3 * R_cost + R_explicit
 | 同一任务第二次被纠正 | -1.0 |
 | 三步以上仍未完成 | 每多一步 -0.3 |
 
-### 风格 reward
+### 风格奖励
 
 | 事件 | 分数 |
 | --- | --- |
@@ -169,7 +169,7 @@ R = R_task + 0.5 * R_style + 0.3 * R_cost + R_explicit
 | 用户说“说重点” | -0.8 |
 | 用户说“你先别执行” | -0.6 |
 
-### 成本 reward
+### 成本奖励
 
 | 事件 | 分数 |
 | --- | --- |
@@ -234,23 +234,23 @@ R = R_task + 0.5 * R_style + 0.3 * R_cost + R_explicit
 
 ## 实现顺序
 
-1. 定义日志 schema。
-2. 实现 JSONL log writer。
-3. 在主链路记录基础 turn 事件。
-4. 实现 reward rules。
+1. 定义日志结构。
+2. 实现 JSONL 日志写入器。
+3. 在主链路记录基础对话轮次事件。
+4. 实现奖励规则。
 5. 实现 Bandit 策略表。
 6. 导出 DPO 偏好对。
-7. 实现 reward engine。
-8. 实现 policy store。
-9. 实现 contextual epsilon-greedy Bandit。
-10. 将 style、memory、vision、model、tool、clarify、proactive 接入 policy manager。
+7. 实现奖励引擎。
+8. 实现策略存储。
+9. 实现上下文 epsilon-greedy Bandit。
+10. 将风格、记忆、视觉、模型、工具、澄清和主动性接入策略管理器。
 11. 增加导出轨迹和偏好对。
-12. 最后再考虑 cloud sync。
+12. 最后再考虑云同步。
 
 ## 验收标准
 
 - 任意一个策略变化都能通过日志解释。
-- reward component 可单独测试。
-- 高风险 intent 不探索。
+- 奖励组件可单独测试。
+- 高风险意图不探索。
 - 没有日志时不会更新策略。
 - 策略更新失败不影响主语音链路。

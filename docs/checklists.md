@@ -27,7 +27,7 @@
 - 图片写入 `data/cache/image/`。
 - 图片尺寸受控。
 - 图片文件大小受控。
-- VLM provider 可用 fake response 测试。
+- VLM 服务提供方可用 fake 响应测试。
 - “看看这个”类文本能触发视觉。
 - 普通问答不触发视觉。
 - VLM 失败时主链路不崩溃。
@@ -61,11 +61,11 @@
 ## 自我进化验收
 
 - turn 级日志完整。
-- reward component 可单独计算。
-- reward total 可解释。
-- policy store 可持久化。
-- Bandit 可选择 arm。
-- Bandit 可更新 arm。
+- 奖励组件可单独计算。
+- 奖励总分可解释。
+- 策略存储可持久化。
+- Bandit 可选择动作。
+- Bandit 可更新动作。
 - 高风险任务探索率为 0。
 - 每轮只探索一个策略变量。
 - 策略变化有日志依据。
@@ -73,14 +73,14 @@
 
 ## 端侧模型工程验收
 
-- `llm.provider=local` / `ollama` / `llama_cpp` 能构造本地 chat/completions client。
+- `llm.provider=local` / `ollama` / `llama_cpp` 能构造本地 chat/completions 客户端。
 - 无 API key 的本地服务不会发送 Authorization header。
-- `edge_models.active` 能解析到有效 artifact。
-- `post_training` manifest 能导出。
-- manifest 不包含真实 API key 或用户原始日志。
-- manifest 能说明 base artifact、偏好对数量、目标 runtime 和输出策略。
+- `edge_models.active` 能解析到有效模型产物。
+- `post_training` 训练后流程清单能导出。
+- 训练后流程清单不包含真实 API key 或用户原始日志。
+- 训练后流程清单能说明基础产物、偏好对数量、目标运行时和输出策略。
 - 训练不在 Mac 主链路或 Orange Pi 端执行。
-- adapter 未人工验收前保持 disabled。
+- adapter 未人工验收前保持禁用。
 
 ## 项目文件整理验收
 
@@ -101,7 +101,7 @@
 - start 脚本可启动。
 - stop 脚本可停止。
 - restart 脚本可重启。
-- systemd service 可 start/status/restart。
+- systemd 服务可 start/status/restart。
 - 开机自启可用。
 - 日志可通过 journal 或文件查看。
 - 缺硬件时错误清晰。

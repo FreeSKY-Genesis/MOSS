@@ -10,9 +10,9 @@
 | `player.py` | 播放 WAV、分块可打断播放 | 部分可用 |
 | `interrupt.py` | 播放期间手动回车打断和 stop_event 组合 | 部分可用 |
 | `vad.py` | 能量阈值 VAD、SpeechInterruptMonitor | 待调参 |
-| `stt.py` | STT backend 封装，manual/faster_whisper | 部分可用 |
-| `tts.py` | TTS backend 封装，manual/pyttsx3 | 部分可用 |
-| `wakeword.py` | 语音说 `moss` 的唤醒 gate，真实低功耗 wake word 模型占位 | 部分可用 |
+| `stt.py` | STT 后端封装，manual/faster_whisper | 部分可用 |
+| `tts.py` | TTS 后端封装，manual/pyttsx3 | 部分可用 |
+| `wakeword.py` | 语音说 `moss` 的唤醒门控，真实低功耗 wake word 模型占位 | 部分可用 |
 | `audio_utils.py` | 音频工具函数空间 | 很少实现 |
 | `__init__.py` | 包标记 | 空 |
 
@@ -21,7 +21,7 @@
 - `record_until_silence()` 开始录音时会重复保存触发 chunk。
 - VAD 阈值需要按麦克风和房间调参。
 - `pyttsx3_file` 不保证在所有系统生成 wav。
-- `pyttsx3_say` 在 macOS 上可能无法稳定切到中文 voice。
+- `pyttsx3_say` 在 macOS 上可能无法稳定切到中文语音。
 - `macos_say` 依赖 macOS `say` 命令，不适用于 Orange Pi；当前会先生成 WAV 再交给播放器，便于打断。
 - faster-whisper 在 Orange Pi 上性能未验证。
 - 如果 `faster_whisper/feature_extractor.py` 在 mel 特征计算时报
@@ -46,11 +46,11 @@
 - `stt`
 - `tts`
 
-`wakeword.keyword` 当前默认是 `moss`。主链路会先用 `wakeword_vad` 录制短音频，再用当前 STT 后端转写并匹配 `moss`、`莫斯`、`摩斯` 等别名；真实低功耗 wake word 模型仍未接入。
+`wakeword.keyword` 当前默认是 `moss`。主链路会先用 `wakeword_vad` 录制短音频，再用当前 STT 后端转写并匹配 `moss`、`莫斯`、`摩斯` 等别名；真实低功耗唤醒模型仍未接入。
 `tts.voice_name` 可指定 macOS `say` 使用的系统语音，例如 `Tingting`。
-`tts.voice_id` 可指定 pyttsx3 使用的系统语音。macOS 上如果默认 voice 是英文，
-中文会被拼读或读不出来；当前开发机优先用 `macos_say` 生成 WAV，绕开 pyttsx3 的 voice 切换问题，并让主链路能统一走可打断播放器。
-如果需要更自然的声音，应新增云端 TTS provider，而不是继续依赖系统离线 voice。
+`tts.voice_id` 可指定 pyttsx3 使用的系统语音。macOS 上如果默认语音是英文，
+中文会被拼读或读不出来；当前开发机优先用 `macos_say` 生成 WAV，绕开 pyttsx3 的语音切换问题，并让主链路能统一走可打断播放器。
+如果需要更自然的声音，应新增云端 TTS 服务提供方，而不是继续依赖系统离线语音。
 
 所有硬件参数和阈值应优先配置化。
 
@@ -81,6 +81,6 @@ normalize_simplified: true
 1. 修复 VAD chunk 重复问题。
 2. 补 VAD 单元测试。
 3. 补 recorder/player mock 测试。
-4. 补 STT/TTS backend 分支测试。
+4. 补 STT/TTS 后端分支测试。
 5. 增加真实 wake word 前，先完成当前语音链路验收。
-6. 增加云端 STT/TTS fallback 前，先明确 provider 接口。
+6. 增加云端 STT/TTS 降级路径前，先明确服务提供方接口。

@@ -20,6 +20,6 @@
 新增工具至少需要：
 
 - 单元测试。
-- fake provider 或 mock。
+- fake 服务提供方或模拟对象。
 - README 更新。
 - Agent planner 中的调用条件说明。

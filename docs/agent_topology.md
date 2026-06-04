@@ -34,13 +34,13 @@ memory:
 
 | Agent 节点 | 实现位置 | 职责 | 是否调用 LLM | 框架边界 |
 | --- | --- | --- | --- | --- |
-| Runtime Agent | `moss/agent/graph_runtime.py` | 使用 LangGraph 编排 turn 状态和节点跳转 | 否 | LangGraph `StateGraph` |
-| ReAct Runtime Agent | `moss/agent/react_runtime.py` | 受控 Reason -> Act -> Observe -> Final runtime | 否 | MOSS runtime + LangChain tools |
-| Planner Agent | `moss/agent/llm_planner.py` + `moss/agent/chains.py` | 判断 direct/clarify/tool/vision，提取工具参数 | 是 | LangChain prompt/runnable/parser |
+| Runtime Agent | `moss/agent/graph_runtime.py` | 使用 LangGraph 编排对话轮次状态和节点跳转 | 否 | LangGraph `StateGraph` |
+| ReAct Runtime Agent | `moss/agent/react_runtime.py` | 受控 Reason -> Act -> Observe -> Final 运行时 | 否 | MOSS 运行时 + LangChain tools |
+| Planner Agent | `moss/agent/llm_planner.py` + `moss/agent/chains.py` | 判断直接回答/澄清/工具/视觉，提取工具参数 | 是 | LangChain 提示词/runnable/解析链 |
 | Tool Execution Agent | `moss/agent/executor.py` | 通过 LangGraph `ToolNode` 执行 LangChain `BaseTool` 并转成 `ToolResult` | 否 | LangGraph + LangChain Core |
 | Response Agent | `moss/agent/graph_runtime.py` + `moss/llm/router.py` | 合并记忆、工具结果和用户输入生成最终回复 | 是 | 现有 LLMRouter |
-| Memory Extractor Agent | `moss/agent/memory_extractor.py` + `moss/agent/chains.py` | 判断是否写入长期事实/偏好记忆 | 是 | LangChain prompt/runnable/parser |
-| Policy/Reward Agent | `moss/evolve/*` | 选择并更新 style、memory、vision、model、tool、clarify、proactive 策略 | 否 | 本地 reward/contextual bandit |
+| Memory Extractor Agent | `moss/agent/memory_extractor.py` + `moss/agent/chains.py` | 判断是否写入长期事实/偏好记忆 | 是 | LangChain 提示词/runnable/解析链 |
+| Policy/Reward Agent | `moss/evolve/*` | 选择并更新风格、记忆、视觉、模型、工具、澄清和主动性策略 | 否 | 本地奖励/上下文 Bandit |
 
 工具本身不是 Agent。`note`、`reminder`、`camera_describe`、`weather`、`web_search`、`system_status` 是领域工具，继承 LangChain `BaseTool` 后由 LangGraph `ToolNode` 执行。
 
@@ -96,24 +96,24 @@ flowchart TD
 }
 ```
 
-5. `RLPolicyManager` 按 intent/risk/vision/history context 选择多个 policy arm，并保证单轮最多一个 policy 探索。
-6. Runtime 按 memory arm 读取长期事实/偏好，再根据 `decision_type` 路由到澄清、直接回答、工具调用或视觉 guard。
+5. `RLPolicyManager` 按意图、风险、视觉和历史上下文选择多个策略动作，并保证单轮最多一个策略探索。
+6. 运行时按记忆策略动作读取长期事实/偏好，再根据 `decision_type` 路由到澄清、直接回答、工具调用或视觉护栏。
 7. 工具调用通过 LangGraph `ToolNode` 执行 LangChain `BaseTool`。
-8. 工具输出被转换为 MOSS 的 `ToolResult`，用于日志、回复和 reward。
-9. Response Agent 调 LLM 生成最终中文回复；model arm 会传给 `LLMRouter.chat()`。
+8. 工具输出被转换为 MOSS 的 `ToolResult`，用于日志、回复和奖励。
+9. Response Agent 调 LLM 生成最终中文回复；模型策略动作会传给 `LLMRouter.chat()`。
 10. Memory Extractor Agent 对非工具回合判断是否写入长期事实/偏好。
-11. EventLogger、RewardEngine、RLPolicyManager 完成日志、reward 和策略更新。
+11. EventLogger、RewardEngine、RLPolicyManager 完成日志、奖励和策略更新。
 
 ## 安全边界
 
-LLM 可以判断语义和工具参数，但不能绕过以下代码 guard：
+LLM 可以判断语义和工具参数，但不能绕过以下代码护栏：
 
 - 工具必须存在于 `ToolRegistry`，否则转为澄清，不执行。
 - `vision.enabled=false` 时不能调用摄像头。
 - `risk_level: high` 一律要求确认。
 - `requires_confirmation=true` 的工具一律要求确认。
-- provider/API key 配置由工具和 provider client 自己校验。
-- 敏感信息由 memory schema 拒绝写入。
+- 服务提供方/API key 配置由工具和服务提供方客户端自己校验。
+- 敏感信息由记忆结构规则拒绝写入。
 - 工具失败必须返回结构化 `ToolResult`，不能让主语音链路崩溃。
 
 ## 与旧规则的关系
@@ -128,6 +128,6 @@ LLM 可以判断语义和工具参数，但不能绕过以下代码 guard：
 
 - 离线无 LLM 时可手动切换 `planner.provider: "rule"` 做调试。
 - 兼容已有测试。
-- 视觉模块独立 smoke 仍可单测关键词触发，但主 Agent 视觉调用由 LLM Planner 决定。
+- 视觉模块独立冒烟检查仍可单测关键词触发，但主 Agent 视觉调用由 LLM 规划器决定。
 
-如果后续确认不再需要离线规则调试，可以删除这些 legacy 文件和对应测试。
+如果后续确认不再需要离线规则调试，可以删除这些旧兼容文件和对应测试。

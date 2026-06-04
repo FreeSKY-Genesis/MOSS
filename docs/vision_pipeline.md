@@ -1,6 +1,6 @@
 # 视觉链路设计
 
-视觉链路的目标是让 MOSS 在用户需要时“看一眼”，而不是把摄像头变成常开视频上传设备。当前视觉模块已经实现基础框架：fake/opencv 单帧抓取、图片预处理、VLM provider 封装和关键词触发；真实摄像头和真实 VLM 调用仍需验收。
+视觉链路的目标是让 MOSS 在用户需要时“看一眼”，而不是把摄像头变成常开视频上传设备。当前视觉模块已经实现基础框架：fake/opencv 单帧抓取、图片预处理、VLM 服务提供方封装和关键词触发；真实摄像头和真实 VLM 调用仍需验收。
 
 ## 目标能力
 
@@ -22,7 +22,7 @@ MOSS 应支持以下视觉场景：
   -> camera 抓帧
   -> image_preprocess 压缩/缩放
   -> frame_selector 选择单帧或短 burst
-  -> VLM provider
+  -> VLM 服务提供方
   -> 文本描述
   -> LLM 融合回答
   -> TTS 播放
@@ -35,7 +35,7 @@ MOSS 应支持以下视觉场景：
 | `moss/vision/camera.py` | fake/opencv 单帧抓取 | 已实现 |
 | `moss/vision/frame_selector.py` | 单帧选择，控制上传数量 | 已实现 |
 | `moss/vision/image_preprocess.py` | copy/pillow 图像处理和大小限制 | 已实现 |
-| `moss/vision/vlm.py` | fake/chat_completions VLM provider 封装 | 已实现 |
+| `moss/vision/vlm.py` | fake/chat_completions VLM 服务提供方封装 | 已实现 |
 | `moss/vision/vision_trigger.py` | 判断文本是否需要视觉 | 已实现 |
 | `scripts/check_camera.py` | 摄像头自检脚本 | 已实现 |
 
@@ -72,7 +72,7 @@ MOSS 应支持以下视觉场景：
 
 1. 在 `configs/vision.yaml` 中把 `camera.backend` 从 `fake` 改成 `opencv`。
 2. 运行 `python scripts/check_camera.py` 验证真实摄像头。
-3. 把 `vlm.backend` 配置为 `chat_completions` 并设置 API key env。
+3. 把 `vlm.backend` 配置为 `chat_completions` 并设置 API key 环境变量。
 4. 启用 `configs/agent.yaml` 中的 `agent.enabled`，通过 `camera_describe` 工具接入主链路。
 
 ## 验收标准
@@ -86,6 +86,6 @@ MOSS 应支持以下视觉场景：
 ## 测试建议
 
 - 单元测试使用本地 sample image，不依赖真实摄像头。
-- 摄像头用 smoke script 验证。
-- VLM provider 用 fake response 测试。
+- 摄像头用冒烟检查脚本验证。
+- VLM 服务提供方用 fake 响应测试。
 - 图像预处理测试尺寸、格式、文件大小。

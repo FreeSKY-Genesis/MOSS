@@ -10,7 +10,7 @@
 
 ## 禁止
 
-- 不要把 provider client 放进 utils。
+- 不要把服务提供方客户端放进 utils。
 - 不要把 audio/vision/agent/evolve 逻辑放进 utils。
 - 不要引入重依赖解决小问题。
 

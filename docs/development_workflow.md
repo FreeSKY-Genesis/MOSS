@@ -9,7 +9,7 @@
 3. 确认当前代码状态，不假设占位文件已经实现。
 4. 设计最小可交付切片。
 5. 修改代码。
-6. 补测试或 smoke script。
+6. 补测试或冒烟检查脚本。
 7. 更新配置。
 8. 更新文档。
 9. 运行验证。
@@ -30,8 +30,8 @@
 | 类型 | 目标 | 要求 |
 | --- | --- | --- |
 | 单元测试 | 验证纯逻辑 | 不依赖硬件和真实 API。 |
-| provider 测试 | 验证请求/响应处理 | 使用 fake response。 |
-| 硬件 smoke test | 验证麦克风、音箱、摄像头 | 放在 `scripts/`。 |
+| 服务提供方测试 | 验证请求/响应处理 | 使用 fake 响应。 |
+| 硬件冒烟检查 | 验证麦克风、音箱、摄像头 | 放在 `scripts/`。 |
 | 集成测试 | 验证主链路 | 可手动，需要记录环境。 |
 
 当前最需要补：
@@ -40,27 +40,27 @@
 - `ConversationContext` 测试。
 - `SessionManager` 测试。
 - `LLMRouter` message 构造测试。
-- `TTSClient` backend 分支测试。
-- `STTClient` backend 分支测试。
+- `TTSClient` 后端分支测试。
+- `STTClient` 后端分支测试。
 - `init_db` migration 测试。
 
 当前已经有基础覆盖：
 
-- Agent runtime、planner、tool executor、guardrails、fixture eval。
-- memory store、memory extractor。
-- reward engine、feedback、contextual Bandit、policy manager。
-- LLM router、OpenAI Responses client、本地 chat/completions client。
-- 端侧模型 registry 和 post-training manifest。
+- Agent 运行时、规划器、工具执行器、输入护栏、评测用例。
+- 记忆存储、记忆抽取器。
+- 奖励引擎、反馈、上下文 Bandit、策略管理器。
+- LLM 路由、OpenAI Responses 客户端、本地 chat/completions 客户端。
+- 端侧模型登记表和训练后流程清单。
 
 ## 配置策略
 
 配置应遵循：
 
-- 模型 provider 放在 `configs/models.yaml`。
+- 模型服务提供方放在 `configs/models.yaml`。
 - 音频参数放在 `configs/audio.yaml`。
 - 路径和运行模式放在 `configs/dev.yaml` 或未来 `configs/edge.yaml`。
-- reward 权重放在 `configs/rewards.yaml`。
-- 日志路径和 schema 配置放在 `configs/logging.yaml`。
+- 奖励权重放在 `configs/rewards.yaml`。
+- 日志路径和结构配置放在 `configs/logging.yaml`。
 - 密钥只放 `.env` 或系统环境变量。
 
 新增配置时必须：
@@ -115,7 +115,7 @@
 
 - 主路径可运行。
 - 失败模式可定位。
-- 测试或 smoke script 覆盖核心路径。
+- 测试或冒烟检查脚本覆盖核心路径。
 - 配置文件可读。
 - 文档准确。
 - 下一阶段依赖清晰。
