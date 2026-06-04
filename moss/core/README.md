@@ -10,8 +10,6 @@
 | `session.py` | 生成 session_id、turn_id、created_at | 可用 |
 | `fsm.py` | 定义 MOSSState 和简单状态机 | 待验证 |
 | `exceptions.py` | 项目异常类型 | 简单实现 |
-| `event_bus.py` | 未来事件总线 | 占位 |
-| `runtime.py` | 未来运行时对象 | 占位 |
 
 ## 当前职责边界
 
@@ -22,7 +20,7 @@ core 可以定义：
 - context。
 - state。
 - 通用异常。
-- 未来事件结构。
+- 未来事件结构；需要时再新增对应文件，当前不保留空占位。
 
 core 不应该定义：
 
@@ -37,4 +35,4 @@ core 不应该定义：
 1. 为 `ConversationContext._trim()` 补测试。
 2. 为 `SessionManager.next_turn()` 补测试。
 3. 明确 FSM 合法转移。
-4. 决定是否真的需要 event bus；在同步主链路稳定前不要复杂化。
+4. 决定是否真的需要 event bus/runtime；在同步主链路稳定前不要复杂化，也不要提前创建空文件。

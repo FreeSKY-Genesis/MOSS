@@ -11,7 +11,7 @@ player:
   playback_chunk_ms: 80
 
 vad:
-  # 能量阈值 VAD，第二阶段先用这个，简单稳定
+  # 能量阈值 VAD，简单稳定
   threshold: 0.012
 
   # 每次处理多少毫秒音频
@@ -68,7 +68,7 @@ wakeword:
     - "mos"
 
 stt:
-  # 第二阶段推荐 faster_whisper
+  # 推荐 faster_whisper
   # 如果安装/模型下载有问题，先改成 manual
   backend: "faster_whisper"
 

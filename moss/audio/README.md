@@ -1,6 +1,6 @@
 # audio 音频模块
 
-`moss/audio/` 负责 MOSS 的听觉输入和语音输出，是当前最重要的业务模块。它包含录音、播放、VAD、STT、TTS、唤醒和未来流式音频能力。
+`moss/audio/` 负责 MOSS 的听觉输入和语音输出，是当前最重要的业务模块。它包含录音、播放、VAD、STT、TTS 和唤醒。流式 STT/TTS 暂不实现，需要时再新增真实文件。
 
 ## 文件说明
 
@@ -13,8 +13,6 @@
 | `stt.py` | STT backend 封装，manual/faster_whisper | 部分可用 |
 | `tts.py` | TTS backend 封装，manual/pyttsx3 | 部分可用 |
 | `wakeword.py` | 语音说 `moss` 的唤醒 gate，真实低功耗 wake word 模型占位 | 部分可用 |
-| `streaming_stt.py` | 流式 STT | 未实现 |
-| `streaming_tts.py` | 流式 TTS | 未实现 |
 | `audio_utils.py` | 音频工具函数空间 | 很少实现 |
 | `__init__.py` | 包标记 | 空 |
 
@@ -84,5 +82,5 @@ normalize_simplified: true
 2. 补 VAD 单元测试。
 3. 补 recorder/player mock 测试。
 4. 补 STT/TTS backend 分支测试。
-5. 增加真实 wake word 前，先完成 v0.2 验收。
+5. 增加真实 wake word 前，先完成当前语音链路验收。
 6. 增加云端 STT/TTS fallback 前，先明确 provider 接口。

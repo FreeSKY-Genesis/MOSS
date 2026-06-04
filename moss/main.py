@@ -24,7 +24,7 @@ def run_dev(
     env_path: Path,
 ) -> None:
     """
-    第二阶段主流程：
+    开发主流程：
 
     Wake Gate / 语音说出 moss 触发
       -> VAD 自动录音

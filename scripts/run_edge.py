@@ -8,7 +8,7 @@ from moss.main import run_dev
 
 
 if __name__ == "__main__":
-    print("当前第一阶段 edge 入口暂时复用 run_dev。")
+    print("当前 edge 入口暂时复用 run_dev。")
     run_dev(
         project_root=ROOT,
         config_dir=ROOT / "configs",

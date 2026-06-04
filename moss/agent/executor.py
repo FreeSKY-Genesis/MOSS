@@ -1,7 +1,16 @@
 from __future__ import annotations
 
+import json
 import time
+import warnings
 from typing import Any, Dict
+
+from langchain_core._api.deprecation import LangChainPendingDeprecationWarning
+from langchain_core.messages import ToolMessage
+
+with warnings.catch_warnings():
+    warnings.filterwarnings("ignore", category=LangChainPendingDeprecationWarning)
+    from langgraph.prebuilt import ToolNode
 
 from moss.agent.planner import PlanDecision
 from moss.agent.tools.base import ToolResult
@@ -11,6 +20,7 @@ from moss.agent.tools.registry import ToolRegistry
 class ToolExecutor:
     def __init__(self, registry: ToolRegistry):
         self.registry = registry
+        self.tool_node = ToolNode(registry.as_langchain_tools())
 
     def execute(
         self,
@@ -30,7 +40,10 @@ class ToolExecutor:
         try:
             tool = self.registry.get(decision.tool_name)
 
-            if tool.requires_confirmation and not confirmed:
+            if (
+                getattr(tool, "requires_confirmation", False)
+                or decision.risk_level == "high"
+            ) and not confirmed:
                 return ToolResult(
                     success=False,
                     tool_name=tool.name,
@@ -40,14 +53,27 @@ class ToolExecutor:
                     safe_to_retry=True,
                 )
 
-            result = tool.run(**decision.tool_args)
+            tool_message = self._invoke_tool_node(decision)
+
+            if tool_message.status == "error":
+                return ToolResult(
+                    success=False,
+                    tool_name=tool.name,
+                    result=None,
+                    error_type="tool_error",
+                    error_message=str(tool_message.content),
+                    latency_ms=self._latency_ms(start),
+                    safe_to_retry=True,
+                    metadata={"executor": "langgraph.prebuilt.ToolNode"},
+                )
 
             return ToolResult(
                 success=True,
                 tool_name=tool.name,
-                result=result,
+                result=_parse_tool_message_content(tool_message.content),
                 latency_ms=self._latency_ms(start),
                 safe_to_retry=False,
+                metadata={"executor": "langgraph.prebuilt.ToolNode"},
             )
         except KeyError as exc:
             return ToolResult(
@@ -66,11 +92,39 @@ class ToolExecutor:
                 error_message=str(exc),
                 latency_ms=self._latency_ms(start),
                 safe_to_retry=True,
+                metadata={"executor": "langgraph.prebuilt.ToolNode"},
             )
+
+    def _invoke_tool_node(self, decision: PlanDecision) -> ToolMessage:
+        tool_call = {
+            "name": decision.tool_name,
+            "args": decision.tool_args or {},
+            "id": f"moss_{decision.tool_name}",
+            "type": "tool_call",
+        }
+        result = self.tool_node.invoke([tool_call])
+        messages = result.get("messages", []) if isinstance(result, dict) else []
+        if not messages:
+            raise RuntimeError("LangGraph ToolNode 未返回 ToolMessage")
+        return messages[-1]
 
     @staticmethod
     def _latency_ms(start: float) -> int:
         return int((time.monotonic() - start) * 1000)
+
+
+def _parse_tool_message_content(content: Any) -> Dict[str, Any]:
+    if isinstance(content, dict):
+        return content
+
+    if isinstance(content, str):
+        try:
+            parsed = json.loads(content)
+            return parsed if isinstance(parsed, dict) else {"value": parsed}
+        except json.JSONDecodeError:
+            return {"value": content}
+
+    return {"value": content}
 
 
 def result_to_context(result: ToolResult) -> Dict[str, Any]:

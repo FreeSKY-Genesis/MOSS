@@ -2,7 +2,7 @@
 
 本文档把各阶段的验收项集中列出，方便开发时逐项检查。
 
-## v0.2 语音增强验收
+## 语音增强验收
 
 - `python scripts/check_audio.py` 能录音并回放。
 - VAD 不明显吞掉开头。
@@ -21,7 +21,7 @@
 - 缺 API key 时，硬件自检仍可运行。
 - 错误会进入 ERROR 状态并回到 IDLE。
 
-## v0.3 视觉验收
+## 视觉验收
 
 - `python scripts/check_camera.py` 能抓取单帧。
 - 图片写入 `data/cache/image/`。
@@ -33,7 +33,7 @@
 - VLM 失败时主链路不崩溃。
 - 不常开视频上传。
 
-## v0.4 Agent 工具验收
+## Agent 工具验收
 
 - Planner 能输出 direct_answer。
 - Planner 能输出 clarify。
@@ -47,7 +47,7 @@
 - 高风险工具需要确认。
 - 工具调用被日志记录。
 
-## v0.5 记忆验收
+## 记忆验收
 
 - 能写入短期记忆。
 - 能读取短期记忆。
@@ -58,7 +58,7 @@
 - 记忆不会保存 API key。
 - 检索结果可测试。
 
-## v0.6 自我进化验收
+## 自我进化验收
 
 - turn 级日志完整。
 - reward component 可单独计算。
@@ -71,7 +71,31 @@
 - 策略变化有日志依据。
 - 策略更新失败不影响主链路。
 
-## v0.7 板端部署验收
+## 端侧模型工程验收
+
+- `llm.provider=local` / `ollama` / `llama_cpp` 能构造本地 chat/completions client。
+- 无 API key 的本地服务不会发送 Authorization header。
+- `edge_models.active` 能解析到有效 artifact。
+- `post_training` manifest 能导出。
+- manifest 不包含真实 API key 或用户原始日志。
+- manifest 能说明 base artifact、偏好对数量、目标 runtime 和输出策略。
+- 训练不在 Mac 主链路或 Orange Pi 端执行。
+- adapter 未人工验收前保持 disabled。
+
+## 项目文件整理验收
+
+- `code_tree.txt` 和真实源码结构一致。
+- `docs/README.md` 推荐阅读顺序包含新增系统文档。
+- `docs/module_map.md` 包含新增 Python 子包。
+- 根 `README.md`、`PROJECT.md`、`docs/project_status.md` 对能力状态描述一致。
+- `scripts/README.md` 包含新增脚本的读写路径和依赖说明。
+- `configs/README.md` 包含新增配置项。
+- `tests/README.md` 包含新增测试覆盖点。
+- `.gitignore` 覆盖缓存、真实运行数据、音频、图片和压缩包。
+- `data/README.md` 明确运行时数据目录和不提交原则。
+- 不删除 `data/` 中用户数据，不把缓存文件写入文档文件树。
+
+## 板端部署验收
 
 - install 脚本可重复执行。
 - start 脚本可启动。

@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional, Union
 
 class TTSClient:
     """
-    第二阶段 TTS 客户端。
+    TTS 客户端。
 
     backend:
     - pyttsx3_file: 生成 wav 文件，支持后续分块播放与打断

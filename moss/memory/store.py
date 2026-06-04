@@ -29,17 +29,37 @@ class JsonlMemoryStore:
         limit: int = 5,
     ) -> list[MemoryItem]:
         normalized = query.strip().lower()
+        query_terms = _terms(normalized)
         allowed = set(kinds or ())
-        results: list[MemoryItem] = []
+        scored: list[tuple[float, int, MemoryItem]] = []
 
-        for item in reversed(self.list_items()):
+        for index, item in enumerate(self.list_items()):
             if allowed and item.kind not in allowed:
                 continue
 
-            if not normalized or normalized in item.content.lower():
-                results.append(item)
+            score = _score(query_terms, normalized, item.content)
+            if score > 0:
+                scored.append((score, index, item))
 
-            if len(results) >= limit:
-                break
+        scored.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        return [item for _, _, item in scored[:limit]]
 
-        return results
+
+def _terms(text: str) -> set[str]:
+    return {term for term in text.replace("，", " ").replace("。", " ").split() if term}
+
+
+def _score(query_terms: set[str], normalized_query: str, content: str) -> float:
+    normalized_content = content.lower()
+    if not normalized_query:
+        return 1.0
+
+    score = 0.0
+    if normalized_query in normalized_content:
+        score += 2.0
+
+    if query_terms:
+        content_terms = _terms(normalized_content)
+        score += len(query_terms & content_terms) / max(len(query_terms), 1)
+
+    return score

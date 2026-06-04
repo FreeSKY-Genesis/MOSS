@@ -7,18 +7,30 @@
 1. `project_handoff_overview.md`：给新同学的项目交接总览，从环境到整体框架。
 2. `project_status.md`：项目当前状态，区分已实现、待验证和未实现。
 3. `architecture.md`：整体系统架构，说明边缘运行时、云端大脑和云端学习层。
-4. `roadmap.md`：v0.1 到 v0.7 的版本路线和验收标准。
+4. `roadmap.md`：阶段路线和验收标准。
 5. `audio_pipeline.md`：当前最核心的语音链路。
 6. `vision_pipeline.md`：按需视觉能力设计。
 7. `agent_design.md`：Agent planner、executor、工具协议和策略。
-8. `self_evolution_design.md`：自我进化边界、reward 和 Bandit。
-9. `rl_practice_plan.md`：本项目后续 RL 实践路线、可做场景、算法选择和风险边界。
-10. `module_map.md`：代码模块地图和依赖方向。
-11. `development_workflow.md`：开发、测试、配置、文档和交付流程。
-12. `checklists.md`：各阶段验收清单。
-13. `hardware_setup.md`：硬件方案与风险。
-14. `orange_pi_zero3_setup.md`：板端部署准备。
-15. `api_keys_setup.md`：API key 管理规范。
+8. `agent_topology.md`：LangGraph/ReAct 节点、工具、记忆、策略和日志的调用关系。
+9. `self_evolution_design.md`：自我进化边界、reward、Bandit 和离线偏好学习。
+10. `rl_practice_plan.md`：RL 实践路线、工业参考、Agent/RL 岗位技能映射、端侧模型 post-training workflow。
+11. `module_map.md`：代码模块地图和依赖方向。
+12. `development_workflow.md`：开发、测试、配置、文档和交付流程。
+13. `checklists.md`：各阶段验收清单。
+14. `hardware_setup.md`：硬件方案与风险。
+15. `orange_pi_zero3_setup.md`：板端部署准备。
+16. `api_keys_setup.md`：API key 管理规范。
+
+## 按任务阅读
+
+| 任务 | 推荐文档 |
+| --- | --- |
+| 了解当前真实状态 | `project_status.md`、`module_map.md`、`PROJECT.md` |
+| 跑主语音链路 | `audio_pipeline.md`、根目录 `README.md`、`configs/README.md` |
+| 改 Agent / ReAct / 工具 | `agent_design.md`、`agent_topology.md`、`moss/agent/README.md` |
+| 改 RL / reward / policy | `self_evolution_design.md`、`rl_practice_plan.md`、`moss/evolve/README.md` |
+| 改本地/端侧模型 | `architecture.md`、`rl_practice_plan.md`、`moss/llm/README.md`、`configs/README.md` |
+| 做板端迁移准备 | `orange_pi_zero3_setup.md`、`hardware_setup.md` |
 
 ## 文档维护原则
 

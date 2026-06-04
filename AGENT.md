@@ -4,12 +4,12 @@
 
 ## 当前事实
 
-- v0.1 语音主链路已实现并确认跑通：录音 -> STT -> Qwen LLM -> TTS/播放。
-- v0.2 感知增强已由用户本地验证；Orange Pi 真机仍需单独验收。
-- v0.3 视觉按需接入已完成框架：fake/opencv 摄像头、图片预处理、VLM provider、视觉触发和 camera smoke。
-- v0.4 Agent 工具系统已完成框架：Planner、Executor、AgentController、工具注册、第一批工具和结构化结果。
-- v0.5 记忆系统已完成框架：短期记忆、长期事实、偏好记忆、JSONL store、敏感信息过滤。
-- v0.6 Mac 端基础已落地：结构化日志、SQLite migrations、Reward Engine、Bandit 策略、DPO 偏好对导出。
+- 语音主链路已实现并确认跑通：录音 -> STT -> Qwen LLM -> TTS/播放。
+- 感知增强已由用户本地验证；Orange Pi 真机仍需单独验收。
+- 视觉按需接入已完成框架：fake/opencv 摄像头、图片预处理、VLM provider、视觉触发和 camera smoke。
+- Agent 工具系统已完成框架：Planner、Executor、AgentController、工具注册、基础工具和结构化结果。
+- 记忆系统已完成框架：短期记忆、长期事实、偏好记忆、JSONL store、敏感信息过滤。
+- Mac 端自我进化基础已落地：结构化日志、SQLite migrations、Reward Engine、Contextual Bandit 多策略、DPO 偏好对导出。
 - 暂不实现：Orange Pi deploy、systemd、edge health。
 
 不要把待验收能力描述成已经稳定运行。硬件、真实 VLM、外部网络工具和长期运行仍需单独验收。
@@ -21,7 +21,7 @@
 3. 硬件和模型 provider 必须可 mock，单元测试不得依赖真实麦克风、音箱、摄像头、API key、模型下载或网络。
 4. 入口脚本如会触发 provider/API key，必须先加载仓库根目录 `.env`；provider 模块只读环境变量。
 5. Agent 只能通过工具边界使用视觉、记忆和外部能力，不要直接操作硬件。
-6. 自我进化先做日志、reward、Bandit 和离线 DPO 数据导出，不在端侧做 PPO 或重型训练。
+6. 自我进化先做日志、reward、Contextual Bandit 和离线 DPO 数据导出，不在端侧做 PPO 或重型训练。
 7. 文档使用中文，并同步状态、命令、配置和验收方式。
 
 ## 测试要求

@@ -9,7 +9,7 @@ MOSS 使用云端模型 API，因此必须有清晰的密钥管理规则。密�
 在仓库根目录创建 `.env`：
 
 ```bash
-DASHSCOPE_API_KEY=your_key_here
+DASHSCOPE_API_KEY=替换为你的_dashscope_api_key
 ```
 
 `configs/models.yaml` 中通过 env var 名称引用：

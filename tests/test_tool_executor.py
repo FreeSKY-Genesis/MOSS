@@ -5,17 +5,30 @@ from moss.agent.tools.registry import ToolRegistry
 
 
 class EchoTool(Tool):
-    name = "echo"
+    name: str = "echo"
+    json_args_schema: dict = {
+        "type": "object",
+        "properties": {"text": {"type": "string"}},
+        "required": ["text"],
+    }
 
-    def run(self, **kwargs):
+    def _execute(self, **kwargs):
         return {"echo": kwargs["text"]}
 
 
 class ConfirmTool(Tool):
-    name = "confirm"
-    requires_confirmation = True
+    name: str = "confirm"
+    requires_confirmation: bool = True
 
-    def run(self, **kwargs):
+    def _execute(self, **kwargs):
+        return {"ok": True}
+
+
+class SideEffectTool(Tool):
+    name: str = "side_effect"
+    has_side_effects: bool = True
+
+    def _execute(self, **kwargs):
         return {"ok": True}
 
 
@@ -33,6 +46,7 @@ def test_executor_returns_success_result():
 
     assert result.success is True
     assert result.result == {"echo": "hi"}
+    assert result.metadata["executor"] == "langgraph.prebuilt.ToolNode"
 
 
 def test_executor_converts_missing_tool_to_structured_error():
@@ -63,3 +77,34 @@ def test_executor_requires_confirmation_for_confirmed_tools():
 
     assert result.success is False
     assert result.error_type == "confirmation_required"
+
+
+def test_executor_requires_confirmation_for_high_risk_decision():
+    executor = ToolExecutor(ToolRegistry([EchoTool()]))
+
+    result = executor.execute(
+        PlanDecision(
+            decision_type="tool_call",
+            intent_type="test",
+            tool_name="echo",
+            tool_args={"text": "hi"},
+            risk_level="high",
+        )
+    )
+
+    assert result.success is False
+    assert result.error_type == "confirmation_required"
+
+
+def test_executor_allows_side_effect_tool_without_confirmation_flag():
+    executor = ToolExecutor(ToolRegistry([SideEffectTool()]))
+
+    result = executor.execute(
+        PlanDecision(
+            decision_type="tool_call",
+            intent_type="test",
+            tool_name="side_effect",
+        )
+    )
+
+    assert result.success is True

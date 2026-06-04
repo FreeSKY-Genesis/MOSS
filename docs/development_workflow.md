@@ -4,7 +4,7 @@
 
 ## 默认开发流程
 
-1. 选择一个明确版本目标，例如 v0.2 VAD 验证。
+1. 选择一个明确目标，例如 VAD 验证。
 2. 阅读相关文档和目录 `AGENT.md`。
 3. 确认当前代码状态，不假设占位文件已经实现。
 4. 设计最小可交付切片。
@@ -43,6 +43,14 @@
 - `TTSClient` backend 分支测试。
 - `STTClient` backend 分支测试。
 - `init_db` migration 测试。
+
+当前已经有基础覆盖：
+
+- Agent runtime、planner、tool executor、guardrails、fixture eval。
+- memory store、memory extractor。
+- reward engine、feedback、contextual Bandit、policy manager。
+- LLM router、OpenAI Responses client、本地 chat/completions client。
+- 端侧模型 registry 和 post-training manifest。
 
 ## 配置策略
 
@@ -89,6 +97,17 @@
 - 是否有测试或明确说明为什么无法测试。
 - 是否更新了相关文档。
 - 是否泄露 API key 或用户数据。
+
+## 项目整理流程
+
+当一次改动新增多个模块、脚本或文档时，按下面顺序整理：
+
+1. 更新 `docs/project_status.md`，确认已实现、待验证、未实现边界。
+2. 更新 `docs/module_map.md` 和 `moss/README.md`，让新增子包可发现。
+3. 更新 `scripts/README.md`、`configs/README.md`、`tests/README.md`。
+4. 重建 `code_tree.txt`，但只展示 `data/` 目录骨架，不列真实缓存、日志、图片、音频或数据库文件。
+5. 检查 `.gitignore` 是否覆盖新产生的运行时产物。
+6. 运行相关测试和 `python3 -m pytest -q`。
 
 ## 阶段完成标准
 

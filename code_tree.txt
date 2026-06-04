@@ -1,324 +1,273 @@
-Orange Pi Zero 3 + USB 麦克风 + USB 摄像头 + 小音箱
-本地边缘 Agent + 云端 LLM/VLM/STT/TTS + 自我进化 1.0
+MOSS 项目文件树（当前工程状态）
 
-MOSS/
+目标：Orange Pi Zero 3 + USB 麦克风 + USB 摄像头 + 小音箱；Mac 端先跑通语音、视觉、Agent、记忆、自我进化和端侧模型工程接口。
+
+顶层文件
+- README.md
+- PROJECT.md
+- AGENTS.md
+- AGENT.md
+- pyproject.toml
+- requirements.txt
+- .env.example
+- .gitignore
+- code_tree.txt
+
+configs/
+├── AGENT.md
+├── agent.yaml
+├── audio.yaml
+├── dev.yaml
+├── edge.yaml
+├── logging.yaml
+├── models.yaml
 ├── README.md
-├── pyproject.toml
-├── requirements.txt
-├── .env.example
-├── .gitignore
-│
-├── configs/
-│   ├── dev.yaml
-│   ├── edge.yaml
-│   ├── models.yaml
-│   ├── audio.yaml
-│   ├── vision.yaml
-│   ├── agent.yaml
-│   ├── rewards.yaml
-│   └── logging.yaml
-│
-├── scripts/
-│   ├── run_dev.py
-│   ├── run_edge.py
-│   ├── init_db.py
-│   ├── check_audio.py
-│   ├── check_camera.py
-│   ├── check_tts.py
-│   ├── export_logs.py
-│   └── sync_policy.py
-│
-├── moss/
-│   ├── __init__.py
-│   ├── main.py
-│   ├── app.py
-│   │
-│   ├── core/
-│   │   ├── __init__.py
-│   │   ├── event_bus.py
-│   │   ├── fsm.py
-│   │   ├── session.py
-│   │   ├── context.py
-│   │   ├── runtime.py
-│   │   └── exceptions.py
-│   │
-│   ├── audio/
-│   │   ├── __init__.py
-│   │   ├── recorder.py
-│   │   ├── player.py
-│   │   ├── vad.py
-│   │   ├── wakeword.py
-│   │   ├── stt.py
-│   │   ├── tts.py
-│   │   ├── streaming_stt.py
-│   │   ├── streaming_tts.py
-│   │   └── audio_utils.py
-│   │
-│   ├── vision/
-│   │   ├── __init__.py
-│   │   ├── camera.py
-│   │   ├── frame_selector.py
-│   │   ├── image_preprocess.py
-│   │   ├── vlm.py
-│   │   └── vision_trigger.py
-│   │
-│   ├── llm/
-│   │   ├── __init__.py
-│   │   ├── router.py
-│   │   ├── prompts.py
-│   │   ├── prompt_templates.py
-│   │   ├── streaming.py
-│   │   ├── client_base.py
-│   │   ├── client_qwen.py
-│   │   ├── client_deepseek.py
-│   │   ├── client_local.py
-│   │   └── response_parser.py
-│   │
-│   ├── agent/
-│   │   ├── __init__.py
-│   │   ├── controller.py
-│   │   ├── planner.py
-│   │   ├── executor.py
-│   │   ├── intent.py
-│   │   ├── tool_policy.py
-│   │   ├── style_policy.py
-│   │   ├── response_builder.py
-│   │   └── tools/
-│   │       ├── __init__.py
-│   │       ├── base.py
-│   │       ├── registry.py
-│   │       ├── weather.py
-│   │       ├── reminder.py
-│   │       ├── camera_describe.py
-│   │       ├── web_search.py
-│   │       ├── note.py
-│   │       └── system_status.py
-│   │
-│   ├── memory/
-│   │   ├── __init__.py
-│   │   ├── short_memory.py
-│   │   ├── long_memory.py
-│   │   ├── summarizer.py
-│   │   ├── preference_memory.py
-│   │   ├── store.py
-│   │   └── schemas.py
-│   │
-│   ├── evolve/
-│   │   ├── __init__.py
-│   │   ├── reward_engine.py
-│   │   ├── reward_rules.py
-│   │   ├── bandit.py
-│   │   ├── policy_store.py
-│   │   ├── policy_manager.py
-│   │   ├── preference_builder.py
-│   │   ├── trajectory_builder.py
-│   │   └── cloud_sync.py
-│   │
-│   ├── logging/
-│   │   ├── __init__.py
-│   │   ├── event_logger.py
-│   │   ├── schemas.py
-│   │   ├── metrics.py
-│   │   ├── log_writer.py
-│   │   └── log_reader.py
-│   │
-│   ├── storage/
-│   │   ├── __init__.py
-│   │   ├── sqlite_store.py
-│   │   ├── file_store.py
-│   │   ├── cache_store.py
-│   │   └── migrations/
-│   │       ├── 001_init.sql
-│   │       ├── 002_events.sql
-│   │       ├── 003_rewards.sql
-│   │       └── 004_policies.sql
-│   │
-│   ├── edge/
-│   │   ├── __init__.py
-│   │   ├── device_info.py
-│   │   ├── gpio_stub.py
-│   │   ├── health_check.py
-│   │   ├── process_monitor.py
-│   │   └── network_monitor.py
-│   │
-│   └── utils/
-│       ├── __init__.py
-│       ├── config.py
-│       ├── env.py
-│       ├── ids.py
-│       ├── timers.py
-│       ├── jsonx.py
-│       ├── retry.py
-│       └── audio_format.py
-│
-├── data/
-│   ├── db/
-│   │   └── moss.sqlite3
-│   ├── logs/
-│   │   ├── events/
-│   │   ├── rewards/
-│   │   └── sessions/
-│   ├── cache/
-│   │   ├── audio/
-│   │   ├── image/
-│   │   └── tts/
-│   ├── memory/
-│   │   ├── short/
-│   │   ├── long/
-│   │   └── preferences/
-│   └── exports/
-│       ├── preference_pairs/
-│       ├── trajectories/
-│       └── metrics/
-│
-├── tests/
-│   ├── __init__.py
-│   ├── test_audio_recorder.py
-│   ├── test_audio_player.py
-│   ├── test_stt.py
-│   ├── test_tts.py
-│   ├── test_camera.py
-│   ├── test_llm_router.py
-│   ├── test_agent_planner.py
-│   ├── test_tool_executor.py
-│   ├── test_reward_engine.py
-│   ├── test_bandit.py
-│   └── test_event_logger.py
-│
-├── docs/
-│   ├── architecture.md
-│   ├── hardware_setup.md
-│   ├── orange_pi_zero3_setup.md
-│   ├── audio_pipeline.md
-│   ├── vision_pipeline.md
-│   ├── agent_design.md
-│   ├── self_evolution_design.md
-│   └── api_keys_setup.md
-│
-└── deploy/
-    ├── systemd/
-    │   └── moss.service
-    ├── edge_start.sh
-    ├── edge_stop.sh
-    ├── edge_restart.sh
-    ├── install_deps.sh
-    └── update_project.sh
+├── rewards.yaml
+└── vision.yaml
 
+scripts/
+├── AGENT.md
+├── check_audio.py
+├── check_camera.py
+├── check_tts.py
+├── eval_agent.py
+├── export_logs.py
+├── export_post_training.py
+├── init_db.py
+├── README.md
+├── run_dev.py
+├── run_edge.py
+└── sync_policy.py
 
-一阶段最小启动文件
 moss/
-├── configs/
-│   ├── dev.yaml
-│   └── models.yaml
-│
-├── scripts/
-│   ├── run_dev.py
-│   ├── check_audio.py
-│   └── check_tts.py
-│
-├── moss/
-│   ├── main.py
-│   ├── core/
-│   │   ├── session.py
-│   │   └── context.py
-│   ├── audio/
-│   │   ├── recorder.py
-│   │   ├── player.py
-│   │   ├── stt.py
-│   │   └── tts.py
-│   ├── llm/
-│   │   ├── router.py
-│   │   ├── client_base.py
-│   │   ├── client_qwen.py
-│   │   └── prompts.py
-│   └── utils/
-│       ├── config.py
-│       └── env.py
+├── agent/
+│   ├── tools/
+│   │   ├── __init__.py
+│   │   ├── AGENT.md
+│   │   ├── base.py
+│   │   ├── camera_describe.py
+│   │   ├── note.py
+│   │   ├── README.md
+│   │   ├── registry.py
+│   │   ├── reminder.py
+│   │   ├── system_status.py
+│   │   ├── weather.py
+│   │   └── web_search.py
+│   ├── __init__.py
+│   ├── AGENT.md
+│   ├── chains.py
+│   ├── controller.py
+│   ├── executor.py
+│   ├── graph_runtime.py
+│   ├── graph_state.py
+│   ├── guardrails.py
+│   ├── intent.py
+│   ├── langchain_tools.py
+│   ├── llm_planner.py
+│   ├── memory_extractor.py
+│   ├── planner.py
+│   ├── react_runtime.py
+│   ├── README.md
+│   ├── response_builder.py
+│   ├── style_policy.py
+│   └── tool_policy.py
+├── audio/
+│   ├── __init__.py
+│   ├── AGENT.md
+│   ├── audio_utils.py
+│   ├── interrupt.py
+│   ├── player.py
+│   ├── README.md
+│   ├── recorder.py
+│   ├── stt.py
+│   ├── tts.py
+│   ├── vad.py
+│   └── wakeword.py
+├── core/
+│   ├── __init__.py
+│   ├── AGENT.md
+│   ├── context.py
+│   ├── exceptions.py
+│   ├── fsm.py
+│   ├── README.md
+│   └── session.py
+├── edge/
+│   ├── __init__.py
+│   ├── AGENT.md
+│   └── README.md
+├── eval/
+│   ├── __init__.py
+│   ├── agent_eval.py
+│   └── README.md
+├── evolve/
+│   ├── __init__.py
+│   ├── AGENT.md
+│   ├── bandit.py
+│   ├── feedback.py
+│   ├── policy_manager.py
+│   ├── policy_store.py
+│   ├── post_training.py
+│   ├── preference_builder.py
+│   ├── README.md
+│   ├── reward_engine.py
+│   └── reward_rules.py
+├── llm/
+│   ├── __init__.py
+│   ├── AGENT.md
+│   ├── client_base.py
+│   ├── client_chat_completions.py
+│   ├── client_openai.py
+│   ├── client_qwen.py
+│   ├── langchain_adapter.py
+│   ├── model_registry.py
+│   ├── prompts.py
+│   ├── README.md
+│   └── router.py
+├── logging/
+│   ├── __init__.py
+│   ├── AGENT.md
+│   ├── event_logger.py
+│   ├── log_reader.py
+│   ├── log_writer.py
+│   ├── metrics.py
+│   ├── README.md
+│   └── schemas.py
+├── memory/
+│   ├── __init__.py
+│   ├── AGENT.md
+│   ├── long_memory.py
+│   ├── preference_memory.py
+│   ├── README.md
+│   ├── schemas.py
+│   ├── short_memory.py
+│   ├── store.py
+│   └── summarizer.py
+├── storage/
+│   ├── migrations/
+│   │   ├── 001_init.sql
+│   │   ├── 002_events.sql
+│   │   ├── 003_rewards.sql
+│   │   ├── 004_policies.sql
+│   │   ├── AGENT.md
+│   │   └── README.md
+│   ├── __init__.py
+│   ├── AGENT.md
+│   ├── README.md
+│   └── sqlite_store.py
+├── utils/
+│   ├── __init__.py
+│   ├── AGENT.md
+│   ├── audio_format.py
+│   ├── config.py
+│   ├── env.py
+│   ├── ids.py
+│   ├── jsonx.py
+│   ├── README.md
+│   ├── retry.py
+│   └── timers.py
+├── vision/
+│   ├── __init__.py
+│   ├── AGENT.md
+│   ├── camera.py
+│   ├── frame_selector.py
+│   ├── image_preprocess.py
+│   ├── README.md
+│   ├── vision_trigger.py
+│   └── vlm.py
+├── __init__.py
+├── AGENT.md
+├── app.py
+├── main.py
+└── README.md
 
+tests/
+├── fixtures/
+│   └── agent_eval_cases.jsonl
+├── AGENT.md
+├── README.md
+├── test_agent_config_defaults.py
+├── test_agent_controller.py
+├── test_agent_eval.py
+├── test_agent_langgraph_runtime.py
+├── test_agent_planner.py
+├── test_agent_react_runtime.py
+├── test_audio_utils.py
+├── test_bandit.py
+├── test_camera.py
+├── test_edge_model_registry.py
+├── test_env.py
+├── test_event_logger.py
+├── test_export_logs.py
+├── test_guardrails.py
+├── test_interrupt.py
+├── test_langchain_tools.py
+├── test_llm_planner.py
+├── test_llm_router.py
+├── test_memory.py
+├── test_memory_extractor.py
+├── test_post_training.py
+├── test_reward_engine.py
+├── test_script_env_loading.py
+├── test_storage.py
+├── test_stt.py
+├── test_tool_executor.py
+├── test_tts.py
+└── test_wakeword.py
 
-先跑通：
-录音 → STT → LLM → TTS → 播放
+docs/
+├── AGENT.md
+├── agent_design.md
+├── agent_topology.md
+├── api_keys_setup.md
+├── architecture.md
+├── audio_pipeline.md
+├── checklists.md
+├── development_workflow.md
+├── hardware_setup.md
+├── module_map.md
+├── orange_pi_zero3_setup.md
+├── project_handoff_overview.md
+├── project_status.md
+├── README.md
+├── rl_practice_plan.md
+├── roadmap.md
+├── self_evolution_design.md
+└── vision_pipeline.md
 
+deploy/
+├── systemd/
+│   ├── AGENT.md
+│   └── README.md
+├── AGENT.md
+└── README.md
 
-第二阶段再补
-core/
-├── event_bus.py
-└── fsm.py
+data/（运行时目录，只展示目录骨架，不列真实缓存/日志/数据库文件）
+- data/db/
+- data/cache/audio/
+- data/cache/image/
+- data/cache/tts/
+- data/logs/events/
+- data/logs/rewards/
+- data/logs/sessions/
+- data/memory/short/
+- data/memory/long/
+- data/memory/preferences/
+- data/memory/policies/
+- data/exports/preference_pairs/
+- data/exports/trajectories/
+- data/exports/metrics/
+- data/exports/eval/
+- data/exports/post_training/
 
-audio/
-├── vad.py
-├── wakeword.py
-├── streaming_stt.py
-└── streaming_tts.py
+运行时数据说明
+- data/ 为运行时目录，包含缓存、日志、SQLite、记忆、策略表和导出数据；默认不提交真实数据。
+- docs.zip、unused.wav、.DS_Store、__pycache__/、.pytest_cache/ 等本地临时产物不属于源码。
 
-logging/
-├── event_logger.py
-└── schemas.py
-
-
-目标：
-唤醒 → 监听 → 思考 → 播放 → 可打断
-
-
-第三阶段再补视觉和 Agent
-vision/
-├── camera.py
-├── frame_selector.py
-├── image_preprocess.py
-└── vlm.py
-
-agent/
-├── controller.py
-├── planner.py
-├── executor.py
-└── tools/
-    ├── base.py
-    ├── registry.py
-    └── camera_describe.py
-
-
-
-目标：
-用户说“看看这个” → 摄像头抓图 → VLM 理解 → LLM 整理回答
-
-第四阶段再补自我进化
-evolve/
-├── reward_engine.py
-├── reward_rules.py
-├── bandit.py
-├── policy_store.py
-└── policy_manager.py
-
-目标：
-记录用户行为 → 计算 reward → 更新策略 → 下次回答更合适
-
-最终主程序入口建议
-保留两个入口：
-scripts/run_dev.py
-scripts/run_edge.py
-
-
-区别是：
-run_dev.py
-在开发机上跑：
-键盘输入 / 麦克风输入 → 模型调用 → 音频播放
-
-run_edge.py
-在 Orange Pi Zero 3 上跑：
-唤醒词 → 麦克风 → STT → Agent → TTS → 小音箱
-
-
-最终版本演化顺序
-v0.1  单链路语音闭环
-v0.2  事件总线 + 状态机
-v0.3  唤醒词 + VAD + 打断
-v0.4  摄像头按需抓帧 + VLM
-v0.5  Agent 工具系统
-v0.6  短期记忆 + 长期偏好
-v0.7  Reward 日志
-v0.8  Contextual Bandit 策略学习
-v0.9  Orange Pi Zero 3 真机部署
-v1.0  稳定桌面版 MOSS
-
-最核心的一句话：
-先用最小链路跑通 MOSS，再让它长出视觉、工具、记忆和自我进化。
+当前关键入口
+- 开发主链路：python3 scripts/run_dev.py
+- 音频自检：python3 scripts/check_audio.py
+- 摄像头/VLM 自检：python3 scripts/check_camera.py
+- 数据库初始化：python3 scripts/init_db.py
+- 日志与偏好对导出：python3 scripts/export_logs.py
+- post-training manifest：python3 scripts/export_post_training.py
+- Agent eval：python3 scripts/eval_agent.py

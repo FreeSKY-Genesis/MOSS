@@ -21,6 +21,28 @@ def test_memory_store_appends_and_searches_items(tmp_path):
     assert results[0].content == "用户使用 Orange Pi Zero 3。"
 
 
+def test_memory_search_ranks_lexical_matches(tmp_path):
+    store = JsonlMemoryStore(tmp_path / "memory.jsonl")
+    store.append(
+        MemoryItem.create(
+            kind="fact",
+            content="用户喜欢简短回答。",
+            source="test",
+        )
+    )
+    store.append(
+        MemoryItem.create(
+            kind="fact",
+            content="用户使用 Orange Pi Zero 3。",
+            source="test",
+        )
+    )
+
+    results = store.search("Orange Pi", kinds=("fact",), limit=1)
+
+    assert results[0].content == "用户使用 Orange Pi Zero 3。"
+
+
 def test_long_memory_and_preference_memory_are_separate(tmp_path):
     store = JsonlMemoryStore(tmp_path / "memory.jsonl")
     long_memory = LongMemory(store)

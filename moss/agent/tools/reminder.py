@@ -10,14 +10,24 @@ from moss.utils.jsonx import append_jsonl
 
 
 class ReminderTool(Tool):
-    name = "reminder"
-    description = "保存本地提醒草稿；当前版本不做系统级定时通知。"
-    has_side_effects = True
+    name: str = "reminder"
+    description: str = "保存本地提醒草稿；不做系统级定时通知。"
+    json_args_schema: Dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "text": {
+                "type": "string",
+                "description": "用户完整提醒需求，包括时间、事项等自然语言内容。",
+            }
+        },
+        "required": ["text"],
+    }
+    has_side_effects: bool = True
 
     def __init__(self, reminders_path: Path):
-        self.reminders_path = Path(reminders_path)
+        super().__init__(reminders_path=Path(reminders_path))
 
-    def run(self, **kwargs) -> Dict[str, Any]:
+    def _execute(self, **kwargs) -> Dict[str, Any]:
         text = str(kwargs.get("text", "")).strip()
 
         if not text:
@@ -35,6 +45,6 @@ class ReminderTool(Tool):
         return {
             "reminder_id": reminder["id"],
             "status": "draft",
-            "message": "提醒已保存为草稿，当前版本还不会主动定时通知。",
+            "message": "提醒已保存为草稿，还不会主动定时通知。",
             "path": str(self.reminders_path),
         }

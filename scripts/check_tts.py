@@ -22,7 +22,7 @@ def main():
     tts = TTSClient(config=config["audio"]["tts"])
     player = AudioPlayer()
 
-    text = "你好，我是 MOSS。第二阶段语音播放测试已经启动。"
+    text = "你好，我是 MOSS。语音播放测试已经启动。"
 
     print("正在执行 TTS...")
     result = tts.synthesize_to_file(

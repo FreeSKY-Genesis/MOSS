@@ -13,7 +13,7 @@ import sounddevice as sd
 @dataclass
 class EnergyVAD:
     """
-    第二阶段使用的轻量能量阈值 VAD。
+    轻量能量阈值 VAD。
 
     优点：
     - 无模型依赖

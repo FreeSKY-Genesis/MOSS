@@ -26,7 +26,8 @@ MOSS 采用边云协同架构。Orange Pi Zero 3 作为边缘运行时，云端�
 - 本地 SQLite、JSONL、文件缓存。
 - turn 级日志落盘。
 - Reward 初步计算。
-- Bandit 策略选择。
+- Contextual Bandit 策略选择。
+- 可选连接本地 OpenAI-compatible 推理服务，例如 Mac 端 Ollama/llama.cpp smoke；Orange Pi 端只加载经过验收的小模型或继续云端 fallback。
 - 健康检查和进程监控。
 
 不应承担：
@@ -35,6 +36,7 @@ MOSS 采用边云协同架构。Orange Pi Zero 3 作为边缘运行时，云端�
 - 常开高帧率视频上传。
 - 复杂云端任务编排。
 - 不可控的重依赖服务。
+- 端侧 pretrain、PPO、全参微调或 LoRA/QLoRA 训练。
 
 ### Cloud Brain
 
@@ -46,6 +48,7 @@ MOSS 采用边云协同架构。Orange Pi Zero 3 作为边缘运行时，云端�
 - LLM：普通问答、规划、解释、工具调用决策。
 - VLM：按需理解图像。
 - TTS：当本地 TTS 质量不足时提供更自然语音。
+- 本地推理 fallback：如果边缘设备内存不足，LLM 仍优先通过云端或局域网服务完成。
 - 复杂工具服务：搜索、天气、日程等需要外部网络的能力。
 - 长期记忆服务：未来可从本地存储迁移到云端。
 
@@ -59,10 +62,21 @@ MOSS 采用边云协同架构。Orange Pi Zero 3 作为边缘运行时，云端�
 - 清洗轨迹。
 - 重算 reward。
 - 构建 chosen/rejected 偏好对。
-- 做 DPO、LoRA 或可验证任务优化。
-- 回传策略表、prompt family 或 adapter。
+- 做 SFT、DPO、LoRA、QLoRA 或可验证任务优化。
+- 回传策略表、prompt family、量化模型或 adapter。
 
-第一版不需要立刻实现 Cloud Learner，但本地日志 schema 要为它预留字段。
+当前不需要立刻实现 Cloud Learner，但本地日志 schema 要为它预留字段。
+
+## 端侧模型与训练边界
+
+MOSS 当前新增的是“端侧模型工程接口”，不是把大模型训练塞进主链路：
+
+| 能力 | 当前实现 | 边界 |
+| --- | --- | --- |
+| 本地推理服务 | `LLMRouter` 支持 `local` / `ollama` / `llama_cpp` / `chat_completions` provider | 只调用 OpenAI-compatible HTTP 服务，不在 Python 进程内加载 GGUF 权重。 |
+| Pre-trained artifact | `configs/models.yaml` 的 `edge_models` 记录 `pretrained_quantized` artifact | 只记录元数据和路径，不提交权重，不自动下载模型。 |
+| Post-trained adapter | `edge_models` 可记录 `post_trained_adapter` | adapter 上线前需要人工验收；默认 disabled。 |
+| Post-training manifest | `scripts/export_post_training.py` 导出训练 manifest | SFT/DPO/LoRA/QLoRA 在云端或离线训练机器执行，MOSS 只导出数据位置和输出策略。 |
 
 ## 当前运行链路
 
@@ -83,7 +97,7 @@ scripts/run_dev.py
   -> interruptible play
 ```
 
-当前链路是同步的。同步不是缺点，它让第一阶段调试更直接。只有当同步链路稳定后，才应该拆出异步事件、流式 STT/LLM/TTS 或 Agent 编排。
+当前链路是同步的。同步不是缺点，它让调试更直接。只有当同步链路稳定后，才应该拆出异步事件、流式 STT/LLM/TTS 或 Agent 编排。
 
 ## 目标运行链路
 
@@ -103,7 +117,7 @@ Wake Word / moss
   -> 用户可打断
   -> 记录 turn 事件
   -> 计算 reward
-  -> 更新 Bandit 策略
+  -> 更新多 policy Bandit 策略
 ```
 
 ## 模块边界
@@ -139,7 +153,7 @@ Wake Word / moss
 
 ### 为什么不一开始引入复杂 Agent 框架
 
-当前最需要的是稳定闭环和可定位错误。复杂框架会增加调试成本，尤其在硬件、音频和模型 API 同时参与时。Planner、Executor、Tool Registry 应作为 v0.4 的明确阶段接入。
+当前最需要的是稳定闭环和可定位错误。复杂框架会增加调试成本，尤其在硬件、音频和模型 API 同时参与时。Planner、Executor、Tool Registry 应按明确阶段接入。
 
 ### 为什么视觉按需触发
 
@@ -147,7 +161,7 @@ Wake Word / moss
 
 ### 为什么自我进化先做 Bandit
 
-Bandit 的动作空间小、解释性强、端侧可运行，适合早期优化工具策略和回答风格。端侧重型 RL 不适合 Orange Pi Zero 3。
+Bandit 的动作空间小、解释性强、端侧可运行，适合早期优化回答风格、记忆使用、视觉调用、模型 profile、工具确认、澄清和主动性。端侧重型 RL 不适合 Orange Pi Zero 3。
 
 ## 架构验收标准
 

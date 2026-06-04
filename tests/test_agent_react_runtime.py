@@ -1,0 +1,116 @@
+from moss.agent.controller import AgentController
+from moss.utils.jsonx import load_jsonl
+
+
+class ReActToolLLM:
+    def __init__(self):
+        self.calls = 0
+        self.last_user_text = ""
+
+    def chat_messages(self, messages, temperature=None, max_tokens=None):
+        self.calls += 1
+        return """
+        {
+          "decision_type": "tool_call",
+          "intent_type": "note",
+          "risk_level": "medium",
+          "tool_name": "note",
+          "tool_args": {"content": "明天买电池"},
+          "clarification_question": null,
+          "reason": "用户要求记录内容"
+        }
+        """
+
+    def chat(self, user_text, history=None, policy_arm="default"):
+        self.calls += 1
+        self.last_user_text = user_text
+        return "笔记已记录。"
+
+
+class ReActDirectLLM:
+    def __init__(self):
+        self.last_user_text = ""
+
+    def chat_messages(self, messages, temperature=None, max_tokens=None):
+        return """
+        {
+          "decision_type": "direct_answer",
+          "intent_type": "chat",
+          "risk_level": "low",
+          "tool_name": null,
+          "tool_args": {},
+          "clarification_question": null,
+          "reason": "普通聊天"
+        }
+        """
+
+    def chat(self, user_text, history=None, policy_arm="default"):
+        self.last_user_text = user_text
+        return "你好。"
+
+
+def test_react_runtime_executes_tool_and_writes_logs(tmp_path):
+    llm = ReActToolLLM()
+    controller = AgentController(
+        project_root=tmp_path,
+        config=_config(runtime="react"),
+        llm=llm,
+    )
+
+    result = controller.handle_turn("帮我记一下明天买电池", session_id="s1", turn_id=1)
+
+    assert result.reply == "笔记已记录。"
+    assert result.tool_result is not None
+    assert result.tool_result.success is True
+    assert "Reason:" in llm.last_user_text
+    assert "Observe:" in llm.last_user_text
+    assert (tmp_path / "data/memory/notes.jsonl").exists()
+    turns = load_jsonl(tmp_path / "data/logs/events/turns.jsonl")
+    assert turns[0]["session_id"] == "s1"
+
+
+def test_react_runtime_direct_answer_uses_react_trace(tmp_path):
+    llm = ReActDirectLLM()
+    controller = AgentController(
+        project_root=tmp_path,
+        config=_config(runtime="react"),
+        llm=llm,
+    )
+
+    result = controller.handle_turn("你好", session_id="s1", turn_id=1)
+
+    assert result.reply == "你好。"
+    assert result.tool_result is None
+    assert "Reason: 普通聊天" in llm.last_user_text
+    assert "Act: direct_answer" in llm.last_user_text
+
+
+def _config(runtime: str):
+    return {
+        "dev": {"runtime": {"max_turns": 2}},
+        "agent": {
+            "agent": {"runtime": runtime},
+            "react": {"max_tool_steps": 1},
+            "planner": {"provider": "llm", "fallback": "none"},
+            "memory": {"enabled": False},
+            "style": {"response_length": "balanced", "proactive_level": "low"},
+            "tools": {"note": {"path": "data/memory/notes.jsonl"}},
+        },
+        "vision": {"vision": {"enabled": False}},
+        "logging": {
+            "logging": {
+                "enabled": True,
+                "schema_version": "1.0",
+                "turn_log_path": "data/logs/events/turns.jsonl",
+                "tool_log_path": "data/logs/events/tools.jsonl",
+                "reward_log_path": "data/logs/rewards/rewards.jsonl",
+                "redact_text": True,
+                "max_text_chars": 500,
+            }
+        },
+        "rewards": {
+            "rewards": {"enabled": True},
+            "bandit": {"enabled": False},
+            "policies": {},
+        },
+    }

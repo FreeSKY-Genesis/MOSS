@@ -12,12 +12,12 @@ MOSS 是一个 Python 3.10+ 桌面/边缘多模态 Agent 原型，目标硬件�
 
 | 能力 | 状态 | 说明 |
 | --- | --- | --- |
-| v0.1 语音主链路 | 已实现并确认跑通 | `scripts/run_dev.py` -> `moss.main.run_dev()`，录音 -> STT -> Qwen LLM -> TTS/播放。 |
-| v0.2 感知增强 | 用户本地已验证 | VAD、faster-whisper、FSM、可打断播放、键盘唤醒仍需 Orange Pi 复验。 |
-| v0.3 视觉按需接入 | 框架已实现，待真实 VLM 验收 | fake/opencv 抓帧、图片预处理、VLM provider、视觉触发、camera smoke。 |
-| v0.4 Agent 工具系统 | 框架已实现，待长链路验收 | Planner、Executor、AgentController、工具注册、第一批工具。 |
-| v0.5 记忆系统 | 框架已实现，待长期使用验证 | JSONL 长期事实/偏好记忆、短期记忆、摘要器、敏感信息过滤。 |
-| v0.6 自我进化 1.0 | Mac 端基础已实现 | 结构化日志、SQLite migrations、Reward Engine、Bandit、DPO 偏好对导出。 |
+| 语音主链路 | 已实现并确认跑通 | `scripts/run_dev.py` -> `moss.main.run_dev()`，录音 -> STT -> Qwen LLM -> TTS/播放。 |
+| 感知增强 | 用户本地已验证 | VAD、faster-whisper、FSM、可打断播放、键盘唤醒仍需 Orange Pi 复验。 |
+| 视觉按需接入 | 框架已实现，待真实 VLM 验收 | fake/opencv 抓帧、图片预处理、VLM provider、视觉触发、camera smoke。 |
+| Agent 工具系统 | 框架已实现，待长链路验收 | Planner、Executor、AgentController、工具注册、基础工具。 |
+| 记忆系统 | 框架已实现，待长期使用验证 | JSONL 长期事实/偏好记忆、短期记忆、摘要器、敏感信息过滤。 |
+| 自我进化 | Mac 端基础已实现 | 结构化日志、SQLite migrations、Reward Engine、Contextual Bandit 多策略、DPO 偏好对导出。 |
 | Deploy / Edge Health | 暂不实现 | 不要新增假脚本或空 service。 |
 
 ## 目录导航
@@ -44,7 +44,7 @@ MOSS 是一个 Python 3.10+ 桌面/边缘多模态 Agent 原型，目标硬件�
 | 摄像头自检 | `python3 scripts/check_camera.py` | 需要摄像头权限；VLM 可用 fake 或真实 provider。 |
 | 初始化数据库 | `python3 scripts/init_db.py` | 执行 SQLite migrations，可重复运行。 |
 | 导出日志和 DPO 数据 | `python3 scripts/export_logs.py` | 输出 metrics 和 preference pairs。 |
-| 查看本地策略 | `python3 scripts/sync_policy.py` | 当前只查看本地 Bandit，不做云同步。 |
+| 查看本地策略 | `python3 scripts/sync_policy.py` | 当前只查看本地多 policy Bandit，不做云同步。 |
 | 运行测试 | `python3 -m pytest -q` | 当前已有第一批自动化测试。 |
 
 ## 架构边界

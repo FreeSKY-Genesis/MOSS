@@ -10,21 +10,30 @@ from moss.utils.config import load_project_config
 
 def main():
     config = load_project_config(ROOT / "configs")
-    bandit_cfg = config["rewards"].get("bandit", {})
+    rewards_cfg = config["rewards"]
+    policies_cfg = rewards_cfg.get("policies", {})
 
-    if not bandit_cfg.get("enabled", False):
+    if not policies_cfg and not rewards_cfg.get("bandit", {}).get("enabled", False):
         print("Bandit 策略未启用。")
         return
 
-    bandit = EpsilonGreedyBandit.from_config(ROOT, config)
-    state = bandit.store.load()
+    policy_names = list(policies_cfg.keys()) or ["style"]
 
     print("当前本地策略状态：")
-    for arm_name, arm in state.items():
-        print(f"- {arm_name}: count={arm.count}, value={arm.value:.4f}")
+    for policy_name in policy_names:
+        policy_cfg = policies_cfg.get(policy_name, {})
+        if policies_cfg and not policy_cfg.get("enabled", False):
+            continue
 
-    decision = bandit.select()
-    print(f"下一次默认会选择：{decision.arm}，原因：{decision.reason}")
+        bandit = EpsilonGreedyBandit.from_config(ROOT, config, policy_name=policy_name)
+        state = bandit.store.load()
+        print(f"\n[{policy_name}]")
+        for arm_name, arm in state.items():
+            print(f"- {arm_name}: count={arm.count}, value={arm.value:.4f}")
+
+        decision = bandit.select(allow_explore=False)
+        print(f"下一次默认会选择：{decision.arm}，原因：{decision.reason}")
+
     print("当前脚本只查看本地策略，不执行云端同步。")
 
 

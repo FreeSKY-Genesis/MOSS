@@ -7,7 +7,6 @@ from typing import Optional, Union
 import sounddevice as sd
 import soundfile as sf
 
-
 class AudioPlayer:
     def play_file(self, path: Union[str, Path]) -> None:
         path = Path(path)

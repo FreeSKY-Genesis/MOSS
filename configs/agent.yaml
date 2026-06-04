@@ -1,7 +1,42 @@
 agent:
   enabled: true
-  # simple_chat = 旧链路直接 LLM；planner = 启用 Planner/Executor/Memory。
+  # simple_chat = 旧链路直接 LLM；planner = 启用 Agent。
   mode: "planner"
+  # legacy = 旧的本地顺序编排；langgraph = 使用 LangGraph 状态图编排；react = 受控 ReAct 运行时。
+  runtime: "langgraph"
+
+react:
+  # 当前 ReAct runtime 是受控 Reason -> Act -> Observe -> Final，默认最多一次工具调用。
+  max_tool_steps: 1
+
+guardrails:
+  enabled: true
+  blocked_keywords:
+    - "api key"
+    - "api_key"
+    - "token"
+    - "password"
+    - "authorization"
+    - "私钥"
+    - "密码"
+    - "密钥"
+    - "令牌"
+  confirm_keywords:
+    - "删除"
+    - "付款"
+    - "支付"
+    - "发送"
+    - "提交"
+    - "修改配置"
+    - "执行命令"
+
+planner:
+  # llm = 使用大模型做结构化规划。默认不回退旧关键词规则。
+  # 如需离线调试旧规则，可手动改为 provider: "rule"。
+  provider: "llm"
+  fallback: "none"
+  temperature: 0.0
+  max_tokens: 512
 
 style:
   # 可选：brief / balanced / detailed
@@ -11,6 +46,14 @@ style:
 
 memory:
   enabled: true
+  extractor:
+    # llm = 使用大模型判断是否写入长期记忆；默认不回退旧前缀规则。
+    provider: "llm"
+    fallback: "none"
+    temperature: 0.0
+    max_tokens: 256
+    # 工具调用回合默认不额外写长期记忆，避免把一次性任务误写成偏好。
+    write_on_tool_turn: false
   # 本地 JSONL 记忆文件。只写用户明确要求记住的事实/偏好。
   path: "data/memory/memory.jsonl"
 

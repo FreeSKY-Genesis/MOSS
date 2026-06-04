@@ -10,14 +10,24 @@ from moss.utils.jsonx import append_jsonl
 
 
 class NoteTool(Tool):
-    name = "note"
-    description = "把用户明确要求记录的内容保存到本地 JSONL 笔记。"
-    has_side_effects = True
+    name: str = "note"
+    description: str = "把用户明确要求记录的内容保存到本地 JSONL 笔记。"
+    json_args_schema: Dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "content": {
+                "type": "string",
+                "description": "需要写入本地笔记的正文，不包含“记一下”等触发词。",
+            }
+        },
+        "required": ["content"],
+    }
+    has_side_effects: bool = True
 
     def __init__(self, notes_path: Path):
-        self.notes_path = Path(notes_path)
+        super().__init__(notes_path=Path(notes_path))
 
-    def run(self, **kwargs) -> Dict[str, Any]:
+    def _execute(self, **kwargs) -> Dict[str, Any]:
         content = str(kwargs.get("content", "")).strip()
 
         if not content:

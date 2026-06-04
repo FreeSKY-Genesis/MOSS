@@ -1,5 +1,5 @@
 llm:
-  # 可选：qwen / openai / chatgpt
+  # 可选：qwen / openai / chatgpt / local / ollama / llama_cpp / chat_completions
   provider: "qwen"
   # Qwen 默认使用 qwen-plus；使用 OpenAI provider 时可改为 "gpt-5.5"。
   model: "qwen-plus"
@@ -30,3 +30,74 @@ openai:
   text_verbosity: "low"
   # 部分推理模型不接受 temperature，默认不发送；如确认模型支持可改为 true。
   temperature_supported: false
+
+local:
+  # 本地 OpenAI-compatible chat/completions 服务。
+  # Ollama 默认可使用 /v1/chat/completions；llama.cpp server 常用 /v1/chat/completions。
+  base_url: "http://127.0.0.1:11434"
+  api_key_env: ""
+  chat_endpoint: "/v1/chat/completions"
+  model: "llama3.2:3b"
+  timeout_sec: 60
+
+ollama:
+  base_url: "http://127.0.0.1:11434"
+  api_key_env: ""
+  chat_endpoint: "/v1/chat/completions"
+  model: "llama3.2:3b"
+  timeout_sec: 60
+
+llama_cpp:
+  base_url: "http://127.0.0.1:8080"
+  api_key_env: ""
+  chat_endpoint: "/v1/chat/completions"
+  model: "local-gguf"
+  timeout_sec: 60
+
+edge_models:
+  # 端侧模型 artifact registry。这里只记录元数据，不提交模型文件。
+  active: "local_small_chat"
+  artifacts:
+    local_small_chat:
+      family: "llama"
+      stage: "pretrained_quantized"
+      format: "gguf_or_ollama"
+      quantization: "q4_k_m"
+      path: "data/models/local_small_chat"
+      runtime: "ollama_or_llama_cpp"
+      context_window: 4096
+      memory_target: ">=4GB RAM recommended"
+      notes: "Mac 端可用于本地 smoke；Orange Pi Zero 3 只建议更小模型或云端 fallback。"
+    local_adapter_chat:
+      family: "llama"
+      stage: "post_trained_adapter"
+      format: "lora_adapter"
+      base_model: "local_small_chat"
+      path: "data/models/adapters/local_adapter_chat"
+      enabled: false
+
+post_training:
+  # 只导出训练数据和 manifest；训练在云端或离线机器执行。
+  enabled: true
+  methods:
+    - "sft"
+    - "dpo"
+    - "lora"
+    - "qlora"
+  export_dir: "data/exports/post_training"
+  preference_pairs_path: "data/exports/preference_pairs/dpo_pairs.json"
+
+# RL 模型选择策略使用的轻量 profile。未配置的字段继承 llm 默认配置。
+model_policies:
+  default: {}
+  fast:
+    max_tokens: 512
+    temperature: 0.2
+  strong:
+    max_tokens: 1536
+    temperature: 0.3
+  local:
+    provider: "local"
+    model: "llama3.2:3b"
+    max_tokens: 512
+    temperature: 0.2

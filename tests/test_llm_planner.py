@@ -1,0 +1,162 @@
+import json
+
+import pytest
+
+from moss.agent.llm_planner import LLMPlanner, PlannerSafetyError, parse_plan_decision
+from moss.agent.tools.base import Tool
+from moss.agent.tools.registry import ToolRegistry
+
+
+class FakeLLM:
+    def __init__(self, reply):
+        self.reply = reply
+        self.messages = None
+        self.temperature = None
+        self.max_tokens = None
+
+    def chat(self, user_text, history=None):
+        return self.reply
+
+    def chat_messages(self, messages, temperature=None, max_tokens=None):
+        self.messages = messages
+        self.temperature = temperature
+        self.max_tokens = max_tokens
+        return self.reply
+
+
+class EchoTool(Tool):
+    name: str = "echo"
+    description: str = "测试工具。"
+    json_args_schema: dict = {
+        "type": "object",
+        "properties": {"text": {"type": "string"}},
+        "required": ["text"],
+    }
+
+    def _execute(self, **kwargs):
+        return kwargs
+
+
+def test_parse_plan_decision_accepts_json_object():
+    decision = parse_plan_decision(
+        json.dumps(
+            {
+                "decision_type": "tool_call",
+                "intent_type": "test",
+                "risk_level": "low",
+                "tool_name": "echo",
+                "tool_args": {"text": "hi"},
+                "reason": "测试",
+            }
+        )
+    )
+
+    assert decision.decision_type == "tool_call"
+    assert decision.tool_name == "echo"
+    assert decision.tool_args == {"text": "hi"}
+
+
+def test_parse_plan_decision_extracts_fenced_json():
+    decision = parse_plan_decision(
+        """
+        ```json
+        {
+          "decision_type": "direct_answer",
+          "intent_type": "chat",
+          "risk_level": "low",
+          "tool_name": null,
+          "tool_args": {},
+          "reason": "普通聊天"
+        }
+        ```
+        """
+    )
+
+    assert decision.decision_type == "direct_answer"
+
+
+def test_llm_planner_uses_structured_llm_decision():
+    llm = FakeLLM(
+        json.dumps(
+            {
+                "decision_type": "tool_call",
+                "intent_type": "test",
+                "risk_level": "low",
+                "tool_name": "echo",
+                "tool_args": {"text": "hi"},
+                "reason": "用户需要测试工具",
+            }
+        )
+    )
+    planner = LLMPlanner(
+        llm=llm,
+        registry=ToolRegistry([EchoTool()]),
+        config={"agent": {"planner": {"provider": "llm", "temperature": 0.0, "max_tokens": 256}}},
+    )
+
+    decision = planner.plan("echo hi")
+
+    assert decision.decision_type == "tool_call"
+    assert decision.tool_name == "echo"
+    assert llm.messages[0]["role"] == "system"
+    assert llm.temperature == 0.0
+    assert llm.max_tokens == 256
+    assert planner.chain.input_schema.__name__ == "PlanChainInput"
+
+
+def test_llm_planner_falls_back_to_rule_planner_on_invalid_json():
+    planner = LLMPlanner(
+        llm=FakeLLM("not json"),
+        registry=ToolRegistry([EchoTool()]),
+        config={"agent": {"planner": {"provider": "hybrid", "fallback": "rule"}}},
+    )
+
+    decision = planner.plan("记一下 明天买电池")
+
+    assert decision.decision_type == "tool_call"
+    assert decision.tool_name == "note"
+    assert decision.reason.startswith("llm_planner_failed:")
+
+
+def test_llm_planner_rejects_unknown_tool_without_fallback():
+    planner = LLMPlanner(
+        llm=FakeLLM(
+            json.dumps(
+                {
+                    "decision_type": "tool_call",
+                    "intent_type": "test",
+                    "risk_level": "low",
+                    "tool_name": "missing",
+                    "tool_args": {},
+                    "reason": "测试",
+                }
+            )
+        ),
+        registry=ToolRegistry([EchoTool()]),
+        config={"agent": {"planner": {"provider": "llm", "fallback": "none"}}},
+    )
+
+    with pytest.raises(PlannerSafetyError, match="未注册工具"):
+        planner.plan("call missing")
+
+
+def test_llm_planner_rejects_unknown_tool_even_in_hybrid_mode():
+    planner = LLMPlanner(
+        llm=FakeLLM(
+            json.dumps(
+                {
+                    "decision_type": "tool_call",
+                    "intent_type": "test",
+                    "risk_level": "low",
+                    "tool_name": "missing",
+                    "tool_args": {},
+                    "reason": "测试",
+                }
+            )
+        ),
+        registry=ToolRegistry([EchoTool()]),
+        config={"agent": {"planner": {"provider": "hybrid", "fallback": "rule"}}},
+    )
+
+    with pytest.raises(PlannerSafetyError, match="未注册工具"):
+        planner.plan("call missing")

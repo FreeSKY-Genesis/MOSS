@@ -22,14 +22,15 @@
 | `moss.app` | 已实现 | 包入口。 |
 | `moss.core` | 部分实现 | session、context、FSM、未来 runtime/event bus。 |
 | `moss.audio` | 部分实现 | 录音、播放、VAD、STT、TTS、唤醒。 |
-| `moss.llm` | 部分实现 | Qwen client、OpenAI Responses client、router、prompt。 |
+| `moss.llm` | 部分实现 | Qwen client、OpenAI Responses client、本地 chat/completions client、router、prompt、端侧模型 artifact registry。 |
 | `moss.vision` | 框架实现 | fake/opencv 摄像头、图像处理、VLM、视觉触发。 |
-| `moss.agent` | 框架实现 | controller、planner、executor、策略、回复构建。 |
-| `moss.agent.tools` | 部分实现 | Tool base、registry、system_status、note、reminder、camera_describe、weather/web_search 未配置返回。 |
+| `moss.agent` | 框架实现 | LangGraph runtime、LangChain runnable planner、LangChain memory extractor、ToolNode executor、legacy rule planner。 |
+| `moss.agent.tools` | 部分实现 | LangChain BaseTool base、registry、system_status、note、reminder、camera_describe、weather/web_search 未配置返回。 |
+| `moss.eval` | 部分可用 | 本地 Agent fixture eval 和 summary 导出。 |
 | `moss.memory` | 框架实现 | JSONL 短期、长期、偏好记忆和摘要。 |
 | `moss.logging` | 部分可用 | turn/tool JSONL 事件、脱敏写入、日志读取和基础指标。 |
 | `moss.storage` | 部分可用 | SQLite store 和可重复 migrations。 |
-| `moss.evolve` | 部分可用 | reward、bandit、policy store、DPO preference pair 构建；cloud sync 未实现。 |
+| `moss.evolve` | 部分可用 | reward、feedback、contextual bandit、policy manager、policy store、DPO preference pair 构建、post-training manifest 导出；cloud sync 未实现。 |
 | `moss.edge` | 未实现 | 板端设备、健康、进程、网络监控。 |
 | `moss.utils` | 部分实现 | config、env、retry、json、ids、timers。 |
 
@@ -67,11 +68,11 @@ scripts
 
 ### Agent 接入
 
-Agent 已通过 `configs/agent.yaml` 的 `agent.enabled` 开关接入 `moss/main.py`。开启后走 `AgentController`，并可选使用 memory、logging、reward 和 Bandit。工具失败必须返回结构化错误，不能让主语音链路崩溃。
+Agent 已通过 `configs/agent.yaml` 的 `agent.enabled` 开关接入 `moss/main.py`。开启后走 `AgentController`，默认使用 `agent.runtime=langgraph`。默认设计是 LangGraph 编排 turn 状态，LangChain prompt/runnable/parser 链做行为、工具和视觉判断，工具继承 LangChain `BaseTool` 并通过 LangGraph `ToolNode` 执行。旧规则 planner 仅在手动配置 `planner.provider=rule` 时用于离线调试。工具失败必须返回结构化错误，不能让主语音链路崩溃。
 
 ### 自我进化
 
-当前只做轻量策略层在线优化：Bandit 根据 reward 调整回答风格 arm。DPO 只导出偏好对数据，不在本机训练；PPO 未实现，也不应在 Orange Pi 端运行。
+当前只做轻量策略层在线优化：Contextual Bandit 根据 reward 调整 style、memory、vision、model、tool、clarify、proactive policy arm。DPO 只导出偏好对数据，post-training manifest 只描述 base artifact、偏好数据和 adapter 输出策略，不在本机训练；PPO 未实现，也不应在 Orange Pi 端运行。
 
 ## 模块完成标准
 

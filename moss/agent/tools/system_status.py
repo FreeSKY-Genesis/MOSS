@@ -8,14 +8,18 @@ from moss.agent.tools.base import Tool
 
 
 class SystemStatusTool(Tool):
-    name = "system_status"
-    description = "返回 MOSS 当前运行环境和关键路径状态。"
+    name: str = "system_status"
+    description: str = "返回 MOSS 当前运行环境和关键路径状态。"
+    json_args_schema: Dict[str, Any] = {
+        "type": "object",
+        "properties": {},
+        "required": [],
+    }
 
     def __init__(self, project_root: Path, config: Dict[str, Any] | None = None):
-        self.project_root = Path(project_root)
-        self.config = config or {}
+        super().__init__(project_root=Path(project_root), config=config or {})
 
-    def run(self, **kwargs) -> Dict[str, Any]:
+    def _execute(self, **kwargs) -> Dict[str, Any]:
         data_dir = self.project_root / "data"
         cache_dir = data_dir / "cache"
         memory_dir = data_dir / "memory"

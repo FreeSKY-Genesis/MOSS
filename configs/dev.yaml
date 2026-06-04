@@ -12,7 +12,6 @@ paths:
 runtime:
   max_turns: 8
 
-  # 第二阶段：
   # fixed = 固定录音
   # vad = VAD 自动判断说话起止
   listen_mode: "vad"

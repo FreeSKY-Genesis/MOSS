@@ -32,8 +32,8 @@
 未实现：
 
 - 真实低功耗 Wake Word 模型。
-- 流式 STT。
-- 流式 TTS。
+- 流式 STT；当前不保留空占位文件。
+- 流式 TTS；当前不保留空占位文件。
 - 云端 STT/TTS fallback。
 
 ## 当前流程
@@ -59,8 +59,6 @@ WakeWordGate.wait()
 | `stt.py` | STT 后端封装 | 部分可用 |
 | `tts.py` | TTS 后端封装 | 部分可用 |
 | `wakeword.py` | 语音说 `moss` 的 gate，占位真实低功耗唤醒模型 | 部分可用 |
-| `streaming_stt.py` | 流式 STT | 未实现 |
-| `streaming_tts.py` | 流式 TTS | 未实现 |
 | `audio_utils.py` | 音频工具函数空间 | 很少实现 |
 
 ## 关键配置
@@ -131,7 +129,7 @@ Mac 开发阶段默认使用 faster-whisper `small/int8`，比 `tiny` 更准但�
 
 faster-whisper 可能输出繁体中文。当前配置通过 `initial_prompt: "请使用简体中文转写。"` 提示模型，并通过 `normalize_simplified: true` 做常见繁体字到简体字的后处理。
 
-## v0.2 验收步骤
+## 验收步骤
 
 1. 运行 `python scripts/check_audio.py`。
 2. 测试安静环境下 VAD 开始和结束。
@@ -158,7 +156,7 @@ faster-whisper 可能输出繁体中文。当前配置通过 `initial_prompt: "�
 
 ## 后续演进
 
-完成 v0.2 后再考虑：
+完成当前音频链路验收后再考虑：
 
 - 接入 openWakeWord 或其他轻量唤醒模型。
 - 增加云端 STT fallback。

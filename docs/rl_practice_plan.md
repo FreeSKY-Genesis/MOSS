@@ -2,7 +2,7 @@
 
 本文档专门回答一个问题：后续在 MOSS 项目里，哪些部分适合用 RL 实践，应该怎么做，哪些部分暂时不应该做。
 
-结论先放前面：MOSS 最适合从 **Bandit / Contextual Bandit** 开始实践 RL。当前不建议直接上 PPO，因为主链路还在 Mac 端验收阶段，reward 也还没有足够真实的用户反馈和任务完成信号。
+结论先放前面：MOSS 已经从 **Bandit / Contextual Bandit** 开始实践 RL。当前不建议直接上 PPO，因为主链路还在 Mac 端验收阶段，reward 也还没有足够真实的用户反馈和任务完成信号。
 
 ## 给新同学的 5 分钟版本
 
@@ -14,13 +14,14 @@ MOSS 里的 RL 不是先训练一个大模型，而是先让系统学会做小�
 系统每轮先选一个策略 -> 执行对话 -> 根据结果打分 -> 更新这个策略的历史表现 -> 下次更倾向选高分策略
 ```
 
-当前已经跑起来的例子是“回答长度选择”：
+当前已经跑起来的例子不再只有“回答长度选择”，而是多个低风险策略点：
 
 ```text
-策略动作：brief / balanced / detailed
-reward：成功、工具是否成功、延迟、是否用了记忆等规则分
-更新方式：epsilon-greedy Multi-Armed Bandit
-策略文件：data/memory/policies/style_bandit.json
+策略动作：style / memory / vision / model / tool / clarify / proactive
+reward：成功、工具是否成功、延迟、是否用了记忆、显式反馈、视觉/模型/工具策略等规则分
+更新方式：contextual epsilon-greedy Bandit
+策略文件：data/memory/policies/*_bandit.json
+离线对齐：DPO 偏好对 + post-training manifest，训练不在端侧执行
 ```
 
 新同学只需要先记住四个词：
@@ -37,8 +38,10 @@ reward：成功、工具是否成功、延迟、是否用了记忆等规则分
 ```text
 moss/agent/controller.py
   -> _select_style_arm()
+  -> moss/evolve/policy_manager.py
   -> moss/evolve/bandit.py
   -> moss/agent/style_policy.py
+  -> memory/vision/model/tool/clarify/proactive policy guard
   -> LLM 回复
   -> _finalize_turn()
   -> moss/evolve/reward_engine.py
@@ -61,13 +64,14 @@ python3 -m pytest -q
 
 | 优先级 | 任务 | 为什么先做 | 推荐算法 | 预计改动 |
 | --- | --- | --- | --- | --- |
-| P0 | 显式用户反馈 reward | 最直接改善 reward 质量 | 规则 reward | 增加反馈识别、日志字段、reward component、测试。 |
-| P1 | 回答风格 Contextual Bandit | 在现有 Bandit 上升级，改动小 | Contextual Bandit | 按 `intent_type/risk_level` 分桶保存 style arm 价值。 |
-| P2 | 记忆使用策略 | 影响回答质量明显，风险可控 | Contextual Bandit | 在回答前选择 no_memory/preferences/facts/all。 |
-| P3 | VLM 调用策略 | 视觉成本高，适合学“什么时候看” | Contextual Bandit + 规则 | 先用 fake VLM 做离线/半在线实验。 |
-| P4 | 模型选择策略 | 能实践质量/成本/延迟权衡 | Contextual Bandit | 以配置中的 provider/model 为 action。 |
+| P0 | 显式用户反馈 reward | 最直接改善 reward 质量 | 规则 reward | 已接入关键词反馈识别和 reward component；真实反馈分布待调。 |
+| P1 | 回答风格 Contextual Bandit | 在现有 Bandit 上升级，改动小 | Contextual Bandit | 已按 context key 分桶保存 style arm 价值。 |
+| P2 | 记忆使用策略 | 影响回答质量明显，风险可控 | Contextual Bandit | 已在回答前选择 no_memory/preferences/facts/all。 |
+| P3 | VLM 调用策略 | 视觉成本高，适合学“什么时候看” | Contextual Bandit + 规则 | 已接入 planner_only/ask/no_vision/prefer arm；真实 VLM 长链路待验收。 |
+| P4 | 模型选择策略 | 能实践质量/成本/延迟权衡 | Contextual Bandit | 已以 model profile 为 action；真实多 provider 成本/质量数据待收集。 |
+| P5 | 端侧模型 post-training workflow | 把 RLHF/DPO 数据工程链路接上，但不在端侧训练 | DPO/SFT/LoRA/QLoRA 离线训练 | 已能导出 post-training manifest；真实训练和 adapter 上线待人工验收。 |
 
-最推荐第一个 PR 做 P0：显式用户反馈 reward。它最容易验证，也能让后续所有 Bandit 的 reward 更真实。
+下一步最推荐继续打磨 P0：显式用户反馈 reward。当前只是关键词规则，后续要用真实用户反馈和日志分布调权重。
 
 ### P0：显式用户反馈 reward
 
@@ -80,22 +84,22 @@ python3 -m pytest -q
 用户说“展开讲/详细点” -> 当前 brief 策略扣分，detailed 策略加分
 ```
 
-建议新增字段：
+当前已新增字段：
 
 ```text
 explicit_feedback: positive / negative / too_long / need_detail / none
 ```
 
-建议改动位置：
+已改动位置：
 
 | 文件 | 改动 |
 | --- | --- |
-| `moss/agent/intent.py` | 增加反馈类意图识别，或新增轻量 feedback classifier。 |
-| `moss/logging/schemas.py` | turn 日志增加 `explicit_feedback`。 |
+| `moss/evolve/feedback.py` | 轻量 feedback classifier。 |
+| `moss/logging/schemas.py` | turn 日志增加 `explicit_feedback` 和 policy arms。 |
 | `moss/evolve/reward_rules.py` | 增加反馈相关权重。 |
 | `moss/evolve/reward_engine.py` | 把反馈转成 reward component。 |
-| `configs/rewards.yaml` | 增加 `explicit_positive`、`explicit_negative`、`too_long`、`need_detail` 权重。 |
-| `tests/test_reward_engine.py` | 覆盖正反馈、负反馈、太长、需要展开。 |
+| `configs/rewards.yaml` | 增加 `explicit_positive`、`explicit_negative`、`explicit_too_long`、`explicit_need_detail` 权重。 |
+| `tests/test_reward_engine.py` | 覆盖正反馈、负反馈、视觉策略等 component。 |
 
 验收标准：
 
@@ -117,13 +121,13 @@ python3 -m pytest -q
 
 目标：
 
-当前是全局 Bandit：
+当前已经不是全局 Bandit：
 
 ```text
-所有场景共享 brief/balanced/detailed 的 value
+按 intent/risk/vision/history bucket 生成 context_key。
 ```
 
-下一步改成按上下文分桶：
+当前上下文分桶示例：
 
 ```text
 chat|low      -> brief 可能最好
@@ -142,10 +146,11 @@ context_key = f"{intent_type}|{risk_level}"
 
 | 文件 | 改动 |
 | --- | --- |
-| `moss/evolve/policy_store.py` | 支持按 `context_key` 存不同 arms。 |
-| `moss/evolve/bandit.py` | `select()` 和 `update()` 接收 `context_key`。 |
-| `moss/agent/controller.py` | 用 `decision.intent_type` 和 `decision.risk_level` 构造 context。 |
-| `configs/rewards.yaml` | 增加 contextual bandit 开关，默认可先关闭。 |
+| `moss/evolve/policy_store.py` | 已支持按 `context_key` 存不同 arms。 |
+| `moss/evolve/bandit.py` | `select()` 和 `update()` 已接收 `context_key`。 |
+| `moss/evolve/policy_manager.py` | 负责构造 context、单轮探索约束和统一更新。 |
+| `moss/agent/controller.py` | Agent 主流程接入 policy manager。 |
+| `configs/rewards.yaml` | 已增加各 policy 的 contextual 开关。 |
 | `tests/test_bandit.py` | 覆盖不同 context 下 value 独立更新。 |
 
 策略文件目标结构可以是：
@@ -178,9 +183,9 @@ context_key = f"{intent_type}|{risk_level}"
 
 ### P2：记忆使用策略
 
-目标：
+当前已接入：
 
-不要每轮都默认塞所有记忆，而是让策略决定本轮怎么用记忆。
+不再每轮都默认塞所有记忆，而是由 memory policy 决定本轮怎么用记忆。
 
 动作：
 
@@ -200,14 +205,14 @@ use_all
 - 如果用户说“我不是这个意思”：扣分
 ```
 
-建议改动位置：
+已改动位置：
 
 | 文件 | 改动 |
 | --- | --- |
-| `moss/agent/controller.py` | 在 `_build_memory_context()` 前选择 memory arm。 |
-| `moss/memory/*` | 保持现有读写接口，不让 Bandit 直接碰存储细节。 |
-| `moss/logging/schemas.py` | 增加 `memory_policy_arm`。 |
-| `configs/rewards.yaml` | 增加 memory policy 配置。 |
+| `moss/agent/controller.py` | `_build_memory_context()` 已按 memory arm 读取事实/偏好。 |
+| `moss/memory/*` | 保持现有读写接口，Bandit 不直接碰存储细节。 |
+| `moss/logging/schemas.py` | 已增加 `memory_arm`。 |
+| `configs/rewards.yaml` | 已增加 memory policy 配置。 |
 
 验收标准：
 
@@ -219,16 +224,17 @@ use_all
 
 ### P3：VLM 调用策略
 
-目标：
+当前已接入：
 
-学习什么时候该看，什么时候不该看，什么时候先问。
+学习什么时候沿用 planner、什么时候先问、什么时候不看、什么时候倾向视觉。
 
 动作：
 
 ```text
-no_vision
+planner_only
 ask_before_vision
-use_vision_once
+no_vision
+prefer_vision
 ```
 
 最小落地方式：
@@ -239,14 +245,14 @@ use_vision_once
 涉及隐私或不确定画面时强制 ask_before_vision。
 ```
 
-建议改动位置：
+已改动位置：
 
 | 文件 | 改动 |
 | --- | --- |
-| `moss/vision/vision_trigger.py` | 输出更细的触发原因和置信度。 |
-| `moss/agent/planner.py` | 把 vision policy arm 融入 decision。 |
+| `moss/agent/controller.py` | 通过 `_apply_vision_policy()` 对 planner 视觉决策做 guard。 |
 | `moss/agent/tools/camera_describe.py` | 保持工具执行，不放策略逻辑。 |
-| `moss/logging/schemas.py` | 增加 `vision_policy_arm`、`vlm_used`。 |
+| `moss/logging/schemas.py` | 已增加 `vision_arm`。 |
+| `configs/rewards.yaml` | 已增加 vision policy 配置。 |
 
 验收标准：
 
@@ -258,13 +264,13 @@ fake VLM 下能完整跑策略选择和 reward。
 
 ## 当前状态
 
-当前已经实现的是最小在线 RL 闭环：
+当前已经实现的是多策略最小在线 RL 闭环：
 
 ```text
-选择策略 arm
+选择多个策略 arm；每轮只允许一个 policy 探索
   -> 执行一轮对话
   -> 根据规则计算 reward
-  -> 更新 arm 的平均价值
+  -> 更新各 policy arm 的平均价值
   -> 下一轮影响策略选择
 ```
 
@@ -275,18 +281,25 @@ fake VLM 下能完整跑策略选择和 reward。
 | `moss/evolve/reward_engine.py` | 根据本轮结果计算 reward。 |
 | `moss/evolve/bandit.py` | epsilon-greedy Bandit 策略选择和更新。 |
 | `moss/evolve/policy_store.py` | 把策略状态保存到本地 JSON。 |
+| `moss/evolve/policy_manager.py` | 多 policy 选择、context key 和单轮探索约束。 |
+| `moss/evolve/feedback.py` | 显式用户反馈识别。 |
 | `moss/evolve/preference_builder.py` | 从日志构造 DPO 偏好对。 |
+| `moss/evolve/post_training.py` | 根据模型 registry 和偏好对导出 post-training manifest。 |
+| `moss/llm/model_registry.py` | 记录 pre-trained 量化模型和 post-trained adapter artifact 元数据。 |
 | `moss/agent/controller.py` | 在 Agent 主流程里选择策略、记录日志、计算 reward、更新 Bandit。 |
 | `configs/rewards.yaml` | reward 权重和 Bandit arms 配置。 |
 
-当前 Bandit 优化的是回答长度：
+当前 Bandit policy 包括：
 
-```yaml
-arms:
-  - brief
-  - balanced
-  - detailed
-```
+| policy | 当前 arms |
+| --- | --- |
+| style | `brief` / `balanced` / `detailed` |
+| memory | `no_memory` / `use_preferences` / `use_facts` / `use_all` |
+| vision | `planner_only` / `ask_before_vision` / `no_vision` / `prefer_vision` |
+| model | `default` / `fast` / `strong` |
+| tool | `planner` / `tool_safe` / `tool_fast` / `tool_minimal` / `ask_first` |
+| clarify | `planner` / `ask_when_uncertain` / `direct_when_low_risk` |
+| proactive | `low` / `medium` / `high` |
 
 当前 reward 来自规则：
 
@@ -300,6 +313,38 @@ memory_used: 0.1
 ```
 
 这不是最终形态。它的价值是先把 RL 工程闭环跑起来，后续再逐步接入真实用户反馈、任务结果和成本信号。
+
+## 工业界参考实现与 MOSS 映射
+
+MOSS 的 RL 不应照搬大规模推荐系统或 LLM 训练平台，而是借鉴其中适合边缘 Agent 的工程形态。
+
+| 工业界做法 | 公开参考 | MOSS 采用方式 | 当前状态 |
+| --- | --- | --- | --- |
+| Contextual Bandit 做在线策略选择 | Microsoft Vowpal Wabbit、Azure AI Personalizer 都以 context/action/reward 为核心抽象；Azure Personalizer 已退休，但模式仍适合小决策。 | `RLPolicyManager` 生成 context key，`EpsilonGreedyBandit` 选择 arm，日志记录 `propensity` 供离线评估。 | 已接入最小版。 |
+| 记录 action probability 供离线评估 | 工业 bandit 常记录 propensity，用 IPS/DR 等方法回放评估新策略。 | turn 日志的 `policy_decisions` 中记录 `algorithm` 和 `propensity`。 | 已接入字段；IPS/DR 评估脚本待做。 |
+| 多策略但单变量探索 | 推荐/广告系统通常隔离实验变量，避免同一 reward 同时归因到多个变化。 | `explore_policy_order` 保证每轮最多一个 policy 探索，其它 policy 用默认或 best arm。 | 已接入。 |
+| 显式/隐式反馈共同构造 reward | RLHF、推荐排序和客服系统都会融合显式反馈、任务成功、延迟、成本。 | `RewardEngine` 拆成 turn/tool/memory/latency/feedback/vision/model/tool_policy components。 | 已接入规则版。 |
+| 偏好对导出做离线对齐 | OpenAI InstructGPT 使用人类偏好训练 reward model 并做 PPO；DPO 直接用 chosen/rejected 偏好对优化模型。 | `preference_builder.py` 只导出 chosen/rejected，供云端或离线环境人工复核后训练。 | 已导出，不在端侧训练。 |
+| SFT/DPO/LoRA/QLoRA 离线训练链路 | 工业 LLM 团队通常把训练数据、base model、adapter、评测结果和上线版本分开管理。 | `edge_models` 记录 base artifact 和 adapter 元数据，`export_post_training.py` 导出 manifest；训练和评测在外部执行。 | 已接入 manifest；训练未实现。 |
+| RL 平台化和模拟器 | Meta ReAgent、Google RecSim 强调离线回放、仿真和安全 guard。 | MOSS 暂不做重平台，只保留可回放日志、策略表和 guard；未来可加离线评估脚本。 | 部分具备基础数据。 |
+| 高风险动作规则优先 | 工业系统通常把支付、删除、发送等动作放在规则和人工确认前置层，不交给探索策略。 | `risk_level=high` 固定默认 arm，不探索；工具 confirmation guard 仍由代码强制。 | 已接入。 |
+| ReAct / LangGraph Agent 编排 | 工业 Agent 常用显式状态图或 Reason-Act-Observe 轨迹组织工具调用。 | 默认 `langgraph` runtime；可选 `react` runtime，最多一次工具调用并复用 guard/logging/reward。 | 已接入受控版。 |
+
+参考资料：
+
+- OpenAI InstructGPT 论文：https://arxiv.org/abs/2203.02155
+- Direct Preference Optimization：https://arxiv.org/abs/2305.18290
+- Hugging Face TRL：https://huggingface.co/docs/trl/
+- Hugging Face PEFT：https://huggingface.co/docs/peft/
+- Ollama OpenAI compatibility：https://ollama.readthedocs.io/en/openai/
+- llama.cpp server：https://github.com/ggml-org/llama.cpp/tree/master/tools/server
+- Vowpal Wabbit Contextual Bandits：https://vowpalwabbit.org/docs/vowpal_wabbit/python/latest/tutorials/python_Contextual_bandits_and_Vowpal_Wabbit.html
+- Azure AI Personalizer 文档：https://learn.microsoft.com/azure/ai-services/personalizer/
+- Meta ReAgent：https://github.com/facebookresearch/ReAgent
+- Google RecSim：https://github.com/google-research/recsim
+- Netflix Artwork Personalization：https://netflixtechblog.com/artwork-personalization-c589f074ad76
+- ReAct 论文：https://arxiv.org/abs/2210.03629
+- LangGraph 文档：https://langchain-ai.github.io/langgraph/
 
 ## RL 可以做哪些部分
 
@@ -331,8 +376,8 @@ proactive_next_step
 
 推荐算法：
 
-- 第一阶段：Multi-Armed Bandit。
-- 第二阶段：Contextual Bandit。
+- 先使用 Multi-Armed Bandit。
+- 稳定后扩展到 Contextual Bandit。
 
 上下文特征：
 
@@ -428,9 +473,10 @@ reward 信号：
 可选动作：
 
 ```text
-no_vision
-use_vision_once
+planner_only
 ask_before_vision
+no_vision
+prefer_vision
 ```
 
 后续可扩展：
@@ -478,7 +524,7 @@ VLM 延迟过高
 
 ### 4. 模型选择策略
 
-状态：当前 LLM 支持 Qwen 和 OpenAI Responses provider；实际默认是 Qwen。
+状态：当前 LLM 支持 Qwen、OpenAI Responses 和本地 OpenAI-compatible `chat/completions` provider；实际默认是 Qwen。
 
 目标：
 
@@ -487,10 +533,10 @@ VLM 延迟过高
 可选动作：
 
 ```text
-qwen_fast
-qwen_plus
-gpt_fast
-gpt_strong
+default
+fast
+strong
+local
 ```
 
 实际名字应以 `configs/models.yaml` 为准，不要在策略代码里硬编码模型名。
@@ -526,12 +572,51 @@ API 错误率
 
 - 只用延迟做 reward 会让系统偏向低质量模型。
 - 只用成功做 reward 又可能导致成本失控。
+- 端侧小模型可能在延迟、内存和能力上不稳定，未验收前只能作为可选 profile。
 
 建议 reward：
 
 ```text
 R = task_success - latency_penalty - cost_penalty - error_penalty
 ```
+
+### 4.1 端侧模型与 post-training workflow
+
+状态：当前已实现配置和导出接口，不执行训练。
+
+目标：
+
+- 把 pre-trained 量化模型、post-trained adapter、偏好对和策略日志串成可审计的数据链路。
+- 支持未来在云端或离线训练机器做 SFT、DPO、LoRA、QLoRA。
+- 端侧只加载经过人工验收的量化模型或 adapter，不在 Orange Pi 上训练。
+
+当前工程入口：
+
+| 文件 | 作用 |
+| --- | --- |
+| `configs/models.yaml` | `edge_models` 记录 `pretrained_quantized` 和 `post_trained_adapter` artifact；`post_training` 记录训练数据和导出目录。 |
+| `moss/llm/model_registry.py` | 读取 active artifact 和模型元数据。 |
+| `moss/evolve/post_training.py` | 生成 post-training manifest。 |
+| `scripts/export_post_training.py` | 导出 `data/exports/post_training/post_training_manifest.json`。 |
+
+推荐离线路径：
+
+```text
+turn/tool/reward 日志
+  -> scripts/export_logs.py
+  -> DPO chosen/rejected 偏好对
+  -> scripts/export_post_training.py
+  -> 云端或离线机器执行 SFT/DPO/LoRA/QLoRA
+  -> 人工评测 adapter
+  -> 更新 edge_models artifact metadata
+  -> 小范围启用 model policy 的 local arm
+```
+
+验收标准：
+
+- manifest 能说明 base artifact、偏好对数量、目标 runtime 和输出策略。
+- 训练环境、训练参数、adapter 版本和评测结果必须在外部训练记录中留档。
+- adapter 未人工验收前保持 `enabled: false`。
 
 ### 5. 工具选择策略
 

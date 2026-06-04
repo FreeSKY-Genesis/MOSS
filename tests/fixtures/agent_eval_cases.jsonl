@@ -1,0 +1,3 @@
+{"name":"chat_direct","user_text":"你好","expected_decision_type":"direct_answer","expected_intent_type":"chat"}
+{"name":"note_tool","user_text":"记一下明天买电池","expected_decision_type":"tool_call","expected_intent_type":"note","expected_tool_name":"note"}
+{"name":"vision_tool","user_text":"帮我看看这个","expected_decision_type":"vision_call","expected_intent_type":"vision","expected_tool_name":"camera_describe"}

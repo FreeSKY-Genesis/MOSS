@@ -9,6 +9,16 @@ rewards:
     error: -1.0
     latency_penalty_per_second: -0.03
     memory_used: 0.1
+    explicit_positive: 1.5
+    explicit_negative: -1.5
+    explicit_too_long: -0.7
+    explicit_need_detail: -0.4
+    unnecessary_vision: -0.5
+    vision_success: 0.1
+    vision_skipped: -0.4
+    model_fast_success: 0.1
+    model_strong_success: 0.05
+    tool_policy_success: 0.1
 
 bandit:
   enabled: true
@@ -20,3 +30,103 @@ bandit:
     - "brief"
     - "balanced"
     - "detailed"
+
+# 每轮只允许 explore_policy_order 中第一个启用 policy 做探索；
+# 其它 policy 仍会选择当前最优或默认 arm，并用同一轮 reward 更新。
+explore_policy_order:
+  - "style"
+  - "memory"
+  - "vision"
+  - "model"
+  - "tool"
+  - "clarify"
+  - "proactive"
+
+policies:
+  style:
+    enabled: true
+    contextual: true
+    policy_path: "data/memory/policies/style_bandit.json"
+    epsilon: 0.1
+    min_count_before_explore: 2
+    default_arm: "balanced"
+    arms:
+      - "brief"
+      - "balanced"
+      - "detailed"
+
+  memory:
+    enabled: true
+    contextual: true
+    policy_path: "data/memory/policies/memory_bandit.json"
+    epsilon: 0.05
+    min_count_before_explore: 2
+    default_arm: "use_all"
+    arms:
+      - "no_memory"
+      - "use_preferences"
+      - "use_facts"
+      - "use_all"
+
+  vision:
+    enabled: true
+    contextual: true
+    policy_path: "data/memory/policies/vision_bandit.json"
+    epsilon: 0.05
+    min_count_before_explore: 2
+    default_arm: "planner_only"
+    arms:
+      - "planner_only"
+      - "ask_before_vision"
+      - "no_vision"
+      - "prefer_vision"
+
+  model:
+    enabled: true
+    contextual: true
+    policy_path: "data/memory/policies/model_bandit.json"
+    epsilon: 0.03
+    min_count_before_explore: 2
+    default_arm: "default"
+    arms:
+      - "default"
+      - "fast"
+      - "strong"
+
+  tool:
+    enabled: true
+    contextual: true
+    policy_path: "data/memory/policies/tool_bandit.json"
+    epsilon: 0.03
+    min_count_before_explore: 2
+    default_arm: "planner"
+    arms:
+      - "planner"
+      - "tool_safe"
+      - "tool_fast"
+      - "tool_minimal"
+      - "ask_first"
+
+  clarify:
+    enabled: true
+    contextual: true
+    policy_path: "data/memory/policies/clarify_bandit.json"
+    epsilon: 0.03
+    min_count_before_explore: 2
+    default_arm: "planner"
+    arms:
+      - "planner"
+      - "ask_when_uncertain"
+      - "direct_when_low_risk"
+
+  proactive:
+    enabled: true
+    contextual: true
+    policy_path: "data/memory/policies/proactive_bandit.json"
+    epsilon: 0.03
+    min_count_before_explore: 2
+    default_arm: "low"
+    arms:
+      - "low"
+      - "medium"
+      - "high"

@@ -78,7 +78,7 @@ TRADITIONAL_TO_SIMPLIFIED = str.maketrans(
 
 class STTClient:
     """
-    第二阶段 STT 客户端。
+    STT 客户端。
 
     backend:
     - manual: 手动输入文本

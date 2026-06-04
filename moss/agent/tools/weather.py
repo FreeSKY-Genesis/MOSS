@@ -6,13 +6,23 @@ from moss.agent.tools.base import Tool
 
 
 class WeatherTool(Tool):
-    name = "weather"
-    description = "天气查询工具；未配置 provider 时返回 not_configured。"
+    name: str = "weather"
+    description: str = "天气查询工具；未配置 provider 时返回 not_configured。"
+    json_args_schema: Dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": "用户的天气查询原文或整理后的地点/日期天气需求。",
+            }
+        },
+        "required": ["query"],
+    }
 
     def __init__(self, config: Dict[str, Any] | None = None):
-        self.config = config or {}
+        super().__init__(config=config or {})
 
-    def run(self, **kwargs) -> Dict[str, Any]:
+    def _execute(self, **kwargs) -> Dict[str, Any]:
         provider = str(self.config.get("provider", "disabled"))
 
         if provider == "disabled":

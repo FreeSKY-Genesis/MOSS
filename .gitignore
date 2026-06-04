@@ -9,10 +9,13 @@ data/memory/
 data/exports/
 
 .pycache_check/
+.pytest_cache/
 __pycache__/
+*.egg-info/
 *.py[cod]
 
 .DS_Store
+unused.wav
 *.wav
 *.mp3
 *.m4a

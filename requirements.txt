@@ -5,10 +5,14 @@ soundfile>=0.12.1
 numpy>=1.24.0
 pyttsx3>=2.90
 
-# 第二阶段：自动 STT
+# 自动 STT
 faster-whisper>=1.0.0
 
-# 第三阶段：摄像头和图片压缩。真实硬件使用 opencv；图片缩放/压缩使用 Pillow。
+# 摄像头和图片压缩。真实硬件使用 opencv；图片缩放/压缩使用 Pillow。
 opencv-python>=4.9.0
 Pillow>=10.0.0
 pytest
+
+# Agent 编排：LangGraph 负责状态图，langchain-core 提供标准工具包装。
+langgraph>=0.2.60
+langchain-core>=0.3.0

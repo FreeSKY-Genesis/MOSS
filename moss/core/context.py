@@ -5,7 +5,7 @@ from typing import Dict, List
 @dataclass
 class ConversationContext:
     """
-    第一阶段短期上下文。
+    短期上下文。
     后续 memory 模块会接管长期记忆。
     """
 

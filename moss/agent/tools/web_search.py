@@ -6,13 +6,23 @@ from moss.agent.tools.base import Tool
 
 
 class WebSearchTool(Tool):
-    name = "web_search"
-    description = "网络搜索工具；未配置 provider 时返回 not_configured。"
+    name: str = "web_search"
+    description: str = "网络搜索工具；未配置 provider 时返回 not_configured。"
+    json_args_schema: Dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            "query": {
+                "type": "string",
+                "description": "需要联网搜索的查询内容。",
+            }
+        },
+        "required": ["query"],
+    }
 
     def __init__(self, config: Dict[str, Any] | None = None):
-        self.config = config or {}
+        super().__init__(config=config or {})
 
-    def run(self, **kwargs) -> Dict[str, Any]:
+    def _execute(self, **kwargs) -> Dict[str, Any]:
         provider = str(self.config.get("provider", "disabled"))
 
         if provider == "disabled":

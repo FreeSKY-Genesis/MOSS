@@ -6,7 +6,13 @@ import time
 from typing import Any, Dict, List
 
 from moss.agent.executor import ToolExecutor
+from moss.agent.graph_runtime import AgentGraphRuntime
+from moss.agent.graph_state import AgentGraphState
+from moss.agent.guardrails import InputGuardrails
+from moss.agent.llm_planner import LLMPlanner
+from moss.agent.memory_extractor import LLMMemoryExtractor
 from moss.agent.planner import AgentPlanner, PlanDecision
+from moss.agent.react_runtime import AgentReActRuntime
 from moss.agent.response_builder import ResponseBuilder
 from moss.agent.style_policy import StylePolicy
 from moss.agent.tools.base import ToolResult
@@ -18,6 +24,8 @@ from moss.agent.tools.system_status import SystemStatusTool
 from moss.agent.tools.weather import WeatherTool
 from moss.agent.tools.web_search import WebSearchTool
 from moss.evolve.bandit import EpsilonGreedyBandit
+from moss.evolve.feedback import classify_explicit_feedback
+from moss.evolve.policy_manager import PolicyTurnDecisions, RLPolicyManager
 from moss.evolve.reward_engine import RewardEngine, RewardInput, RewardResult
 from moss.logging import EventLogger, ToolLogEvent, TurnLogEvent
 from moss.llm.router import LLMRouter
@@ -39,6 +47,7 @@ class AgentTurnResult:
     memory_context: str = ""
     reward_result: RewardResult | None = None
     style_arm: str = "balanced"
+    policy_decisions: PolicyTurnDecisions | None = None
 
 
 class AgentController:
@@ -56,8 +65,10 @@ class AgentController:
             max_turns=int(config.get("dev", {}).get("runtime", {}).get("max_turns", 8))
         )
 
-        self.planner = AgentPlanner()
+        self.rule_planner = AgentPlanner()
+        self.planner = self.rule_planner
         self.response_builder = ResponseBuilder()
+        self.guardrails = InputGuardrails(config)
         self.style_policy = StylePolicy(**config.get("agent", {}).get("style", {}))
         self.memory_enabled = bool(config.get("agent", {}).get("memory", {}).get("enabled", True))
         self.logger = EventLogger(project_root=self.project_root, config=config)
@@ -65,6 +76,7 @@ class AgentController:
         self.reward_engine = RewardEngine.from_config(config)
         self.bandit_enabled = bool(config.get("rewards", {}).get("bandit", {}).get("enabled", False))
         self.bandit = EpsilonGreedyBandit.from_config(self.project_root, config)
+        self.policy_manager = RLPolicyManager(self.project_root, config)
 
         memory_cfg = config.get("agent", {}).get("memory", {})
         memory_path = resolve_project_path(
@@ -74,9 +86,19 @@ class AgentController:
         self.memory_store = JsonlMemoryStore(memory_path)
         self.long_memory = LongMemory(self.memory_store)
         self.preference_memory = PreferenceMemory(self.memory_store)
+        self.memory_extractor = LLMMemoryExtractor(llm=self.llm, config=config)
 
         self.registry = build_default_registry(self.project_root, config)
         self.executor = ToolExecutor(self.registry)
+        self.llm_planner = LLMPlanner(
+            llm=self.llm,
+            registry=self.registry,
+            config=config,
+            fallback_planner=self.rule_planner,
+        )
+        self.runtime = str(config.get("agent", {}).get("agent", {}).get("runtime", "langgraph"))
+        self.graph_runtime = AgentGraphRuntime(self) if self.runtime == "langgraph" else None
+        self.react_runtime = AgentReActRuntime(self) if self.runtime == "react" else None
 
     def handle_turn(
         self,
@@ -85,13 +107,74 @@ class AgentController:
         session_id: str = "local",
         turn_id: int = 0,
     ) -> AgentTurnResult:
-        start = time.monotonic()
-        decision = self.planner.plan(user_text)
-        style_arm = self._select_style_arm(decision)
-        self.style_policy = StylePolicy(
-            response_length=style_arm,
-            proactive_level=self.style_policy.proactive_level,
+        if self.graph_runtime is not None or self.react_runtime is not None:
+            return self._handle_turn_runtime(
+                user_text=user_text,
+                history=history,
+                session_id=session_id,
+                turn_id=turn_id,
+            )
+
+        return self._handle_turn_legacy(
+            user_text=user_text,
+            history=history,
+            session_id=session_id,
+            turn_id=turn_id,
         )
+
+    def _handle_turn_runtime(
+        self,
+        user_text: str,
+        history: List[Dict[str, str]] | None = None,
+        session_id: str = "local",
+        turn_id: int = 0,
+    ) -> AgentTurnResult:
+        state: AgentGraphState = {
+            "user_text": user_text,
+            "history": history or [],
+            "session_id": session_id,
+            "turn_id": turn_id,
+            "start_time": time.monotonic(),
+        }
+        runtime = self.graph_runtime or self.react_runtime
+        assert runtime is not None
+        result_state = runtime.invoke(state)
+
+        return AgentTurnResult(
+            reply=result_state.get("reply", ""),
+            decision=result_state["decision"],
+            tool_result=result_state.get("tool_result"),
+            memory_context=result_state.get("memory_context", ""),
+            reward_result=result_state.get("reward_result"),
+            style_arm=result_state.get("style_arm", self.style_policy.response_length),
+            policy_decisions=result_state.get("policy_decisions"),
+        )
+
+    def _handle_turn_legacy(
+        self,
+        user_text: str,
+        history: List[Dict[str, str]] | None = None,
+        session_id: str = "local",
+        turn_id: int = 0,
+    ) -> AgentTurnResult:
+        start = time.monotonic()
+        try:
+            decision = self._plan_turn(user_text=user_text, history=history or [])
+        except Exception as exc:
+            decision = PlanDecision(
+                decision_type="clarify",
+                intent_type="unknown",
+                clarification_question="我需要再确认一下你的需求。",
+                reason=f"planner_error:{type(exc).__name__}",
+            )
+        policy_decisions = self._select_policies(
+            decision=decision,
+            history=history or [],
+        )
+        self._apply_policy_decisions(policy_decisions)
+        decision = self._apply_vision_policy(decision, policy_decisions)
+        decision = self._apply_clarify_policy(decision, policy_decisions)
+        style_arm = policy_decisions.arm("style", self.style_policy.response_length)
 
         if decision.decision_type == "vision_call" and not self._vision_enabled():
             reply = "视觉功能当前未启用，无法打开摄像头。"
@@ -105,6 +188,7 @@ class AgentController:
                 tool_result=None,
                 memory_context="",
                 style_arm=style_arm,
+                policy_decisions=policy_decisions,
                 start=start,
                 error_type="vision_disabled",
             )
@@ -113,6 +197,7 @@ class AgentController:
                 decision=decision,
                 reward_result=reward_result,
                 style_arm=style_arm,
+                policy_decisions=policy_decisions,
             )
 
         if decision.decision_type == "clarify":
@@ -127,6 +212,7 @@ class AgentController:
                 tool_result=None,
                 memory_context="",
                 style_arm=style_arm,
+                policy_decisions=policy_decisions,
                 start=start,
             )
             return AgentTurnResult(
@@ -134,14 +220,16 @@ class AgentController:
                 decision=decision,
                 reward_result=reward_result,
                 style_arm=style_arm,
+                policy_decisions=policy_decisions,
             )
 
         tool_result: ToolResult | None = None
         if decision.needs_tool:
-            tool_result = self.executor.execute(decision, confirmed=True)
+            decision = self._apply_tool_policy(decision, policy_decisions)
+            tool_result = self.executor.execute(decision, confirmed=False)
             self._log_tool(session_id=session_id, turn_id=turn_id, tool_result=tool_result)
 
-        memory_context = self._build_memory_context(user_text)
+        memory_context = self._build_memory_context(user_text, policy_decisions=policy_decisions)
         llm_user_text = self._build_llm_user_text(
             user_text=user_text,
             memory_context=memory_context,
@@ -149,12 +237,17 @@ class AgentController:
             tool_result=tool_result,
         )
 
-        reply = self.llm.chat(
+        reply = self._chat_with_policy(
             user_text=llm_user_text,
             history=history or self.short_memory.messages,
+            model_arm=policy_decisions.arm("model", "default"),
         )
 
-        self._maybe_write_memory(user_text)
+        self._maybe_write_memory(
+            user_text,
+            history=history or [],
+            tool_result=tool_result,
+        )
         self._record_turn(user_text, reply)
         reward_result = self._finalize_turn(
             session_id=session_id,
@@ -165,6 +258,7 @@ class AgentController:
             tool_result=tool_result,
             memory_context=memory_context,
             style_arm=style_arm,
+            policy_decisions=policy_decisions,
             start=start,
         )
 
@@ -175,14 +269,29 @@ class AgentController:
             memory_context=memory_context,
             reward_result=reward_result,
             style_arm=style_arm,
+            policy_decisions=policy_decisions,
         )
 
-    def _build_memory_context(self, user_text: str) -> str:
+    def _build_memory_context(
+        self,
+        user_text: str,
+        policy_decisions: PolicyTurnDecisions | None = None,
+    ) -> str:
         if not self.memory_enabled:
             return ""
 
-        facts = self.long_memory.recall(query="", limit=3)
-        preferences = self.preference_memory.recall(query="", limit=3)
+        memory_arm = (policy_decisions or PolicyTurnDecisions()).arm(
+            "memory",
+            self.policy_manager.default_arm("memory", "use_all"),
+        )
+        if memory_arm == "no_memory":
+            return ""
+
+        include_facts = memory_arm in {"use_facts", "use_all"}
+        include_preferences = memory_arm in {"use_preferences", "use_all"}
+
+        facts = self.long_memory.recall(query="", limit=3) if include_facts else []
+        preferences = self.preference_memory.recall(query="", limit=3) if include_preferences else []
         lines: list[str] = []
 
         if facts:
@@ -219,25 +328,47 @@ class AgentController:
 
         return "\n\n".join(section for section in sections if section)
 
-    def _maybe_write_memory(self, user_text: str) -> None:
+    def _chat_with_policy(
+        self,
+        user_text: str,
+        history: List[Dict[str, str]],
+        model_arm: str,
+    ) -> str:
+        try:
+            return self.llm.chat(
+                user_text=user_text,
+                history=history,
+                policy_arm=model_arm,
+            )
+        except TypeError as exc:
+            if "policy_arm" not in str(exc):
+                raise
+            return self.llm.chat(user_text=user_text, history=history)
+
+    def _maybe_write_memory(
+        self,
+        user_text: str,
+        history: List[Dict[str, str]] | None = None,
+        tool_result: ToolResult | None = None,
+    ) -> None:
         if not self.memory_enabled:
             return
 
-        stripped = user_text.strip()
-
-        fact_prefixes = ("记住", "请记住", "以后记得")
-        preference_prefixes = ("我喜欢", "我不喜欢", "以后回答", "以后你")
-
         try:
-            for prefix in fact_prefixes:
-                if stripped.startswith(prefix):
-                    content = stripped[len(prefix):].strip(" ：:，,。")
-                    if content:
-                        self.long_memory.remember_fact(content)
-                    return
+            decision = self.memory_extractor.extract(
+                user_text,
+                history=history or [],
+                allow_tool_turn=tool_result is not None,
+            )
+            if not decision.should_write:
+                return
 
-            if any(stripped.startswith(prefix) for prefix in preference_prefixes):
-                self.preference_memory.remember(stripped)
+            if decision.kind == "fact":
+                self.long_memory.remember_fact(decision.content, source="llm_explicit")
+                return
+
+            if decision.kind == "preference":
+                self.preference_memory.remember(decision.content, source="llm_explicit")
         except ValueError:
             return
 
@@ -248,11 +379,156 @@ class AgentController:
     def _vision_enabled(self) -> bool:
         return bool(self.config.get("vision", {}).get("vision", {}).get("enabled", False))
 
+    def _select_policies(
+        self,
+        decision: PlanDecision,
+        history: List[Dict[str, str]] | None = None,
+    ) -> PolicyTurnDecisions:
+        if self.policy_manager.enabled:
+            return self.policy_manager.select_for_turn(
+                intent_type=decision.intent_type,
+                risk_level=decision.risk_level,
+                vision_needed=decision.decision_type == "vision_call",
+                history_len=len(history or []),
+            )
+
+        style_arm = self._select_style_arm(decision)
+        decisions = PolicyTurnDecisions()
+        if self.bandit_enabled:
+            from moss.evolve.policy_manager import PolicyDecision
+
+            decisions.decisions["style"] = PolicyDecision(
+                policy_name="style",
+                arm=style_arm,
+                reason="legacy_style_bandit",
+                values={},
+                context_key="global",
+                explored=False,
+            )
+        return decisions
+
     def _select_style_arm(self, decision: PlanDecision) -> str:
         if not self.bandit_enabled:
             return self.style_policy.response_length
 
         return self.bandit.select(risk_level=decision.risk_level).arm
+
+    def _apply_policy_decisions(self, decisions: PolicyTurnDecisions) -> None:
+        style_arm = decisions.arm("style", self.style_policy.response_length)
+        self._set_style_arm(style_arm)
+
+    def _set_style_arm(self, style_arm: str) -> None:
+        self.style_policy = StylePolicy(
+            response_length=style_arm,
+            proactive_level=self.style_policy.proactive_level,
+        )
+
+    def _apply_tool_policy(
+        self,
+        decision: PlanDecision,
+        policy_decisions: PolicyTurnDecisions | None,
+    ) -> PlanDecision:
+        tool_arm = (policy_decisions or PolicyTurnDecisions()).arm("tool", "planner")
+        if tool_arm == "ask_first" and decision.risk_level == "low":
+            return PlanDecision(
+                decision_type=decision.decision_type,
+                intent_type=decision.intent_type,
+                risk_level="medium",
+                tool_name=decision.tool_name,
+                tool_args=decision.tool_args,
+                clarification_question=decision.clarification_question,
+                reason=f"tool_policy:{tool_arm}; original:{decision.reason}",
+            )
+
+        return decision
+
+    def _apply_clarify_policy(
+        self,
+        decision: PlanDecision,
+        policy_decisions: PolicyTurnDecisions | None,
+    ) -> PlanDecision:
+        clarify_arm = (policy_decisions or PolicyTurnDecisions()).arm("clarify", "planner")
+        if clarify_arm == "ask_when_uncertain" and decision.decision_type == "direct_answer":
+            if decision.intent_type in {"unknown", "other"}:
+                return PlanDecision(
+                    decision_type="clarify",
+                    intent_type=decision.intent_type,
+                    risk_level=decision.risk_level,
+                    clarification_question="我需要再确认一下你的需求。",
+                    reason=f"clarify_policy:{clarify_arm}; original:{decision.reason}",
+                )
+
+        return decision
+
+    def _apply_vision_policy(
+        self,
+        decision: PlanDecision,
+        policy_decisions: PolicyTurnDecisions | None,
+    ) -> PlanDecision:
+        if decision.decision_type != "vision_call":
+            return decision
+
+        vision_arm = (policy_decisions or PolicyTurnDecisions()).arm("vision", "planner_only")
+        if vision_arm == "ask_before_vision":
+            return PlanDecision(
+                decision_type="clarify",
+                intent_type=decision.intent_type,
+                risk_level=decision.risk_level,
+                clarification_question="你希望我现在打开摄像头看一眼吗？",
+                reason=f"vision_policy:{vision_arm}; original:{decision.reason}",
+            )
+        if vision_arm == "no_vision":
+            return PlanDecision(
+                decision_type="direct_answer",
+                intent_type=decision.intent_type,
+                risk_level=decision.risk_level,
+                reason=f"vision_policy:{vision_arm}; original:{decision.reason}",
+            )
+
+        return decision
+
+    def _plan_turn(
+        self,
+        user_text: str,
+        history: List[Dict[str, str]] | None = None,
+        memory_context: str = "",
+        style_instruction: str = "",
+    ) -> PlanDecision:
+        guardrail = self.guardrails.check(user_text)
+        if not guardrail.allowed:
+            return PlanDecision(
+                decision_type="clarify",
+                intent_type="blocked",
+                risk_level=guardrail.risk_level,
+                clarification_question="这个请求可能包含敏感信息，我不能继续处理。请去掉密钥、密码或令牌后再说。",
+                reason=f"guardrail:{guardrail.reason}",
+            )
+
+        planner_cfg = self.config.get("agent", {}).get("planner", {})
+        provider = str(planner_cfg.get("provider", "hybrid"))
+
+        if provider == "rule":
+            decision = self.rule_planner.plan(user_text)
+        else:
+            decision = self.llm_planner.plan(
+                user_text=user_text,
+                history=history or [],
+                memory_context=memory_context,
+                style_instruction=style_instruction,
+            )
+
+        if guardrail.action == "require_confirmation" and decision.risk_level == "low":
+            return PlanDecision(
+                decision_type=decision.decision_type,
+                intent_type=decision.intent_type,
+                risk_level="high",
+                tool_name=decision.tool_name,
+                tool_args=decision.tool_args,
+                clarification_question=decision.clarification_question,
+                reason=f"guardrail:{guardrail.reason}; original:{decision.reason}",
+            )
+
+        return decision
 
     def _finalize_turn(
         self,
@@ -264,6 +540,7 @@ class AgentController:
         tool_result: ToolResult | None,
         memory_context: str,
         style_arm: str,
+        policy_decisions: PolicyTurnDecisions | None,
         start: float,
         error_type: str | None = None,
     ) -> RewardResult | None:
@@ -286,6 +563,14 @@ class AgentController:
                 error_type=final_error_type,
                 latency_ms=latency_ms,
                 style_arm=style_arm,
+                memory_arm=(policy_decisions or PolicyTurnDecisions()).arm("memory", "use_all"),
+                vision_arm=(policy_decisions or PolicyTurnDecisions()).arm("vision", "planner_only"),
+                model_arm=(policy_decisions or PolicyTurnDecisions()).arm("model", "default"),
+                tool_arm=(policy_decisions or PolicyTurnDecisions()).arm("tool", "planner"),
+                clarify_arm=(policy_decisions or PolicyTurnDecisions()).arm("clarify", "planner"),
+                proactive_arm=(policy_decisions or PolicyTurnDecisions()).arm("proactive", "low"),
+                explicit_feedback=classify_explicit_feedback(user_text),
+                policy_decisions=(policy_decisions or PolicyTurnDecisions()).to_log_dict(),
                 memory_used=bool(memory_context),
             )
         )
@@ -302,12 +587,22 @@ class AgentController:
                 tool_success=tool_success,
                 error_type=final_error_type,
                 memory_used=bool(memory_context),
+                explicit_feedback=classify_explicit_feedback(user_text),
+                style_arm=style_arm,
+                memory_arm=(policy_decisions or PolicyTurnDecisions()).arm("memory", "use_all"),
+                vision_arm=(policy_decisions or PolicyTurnDecisions()).arm("vision", "planner_only"),
+                model_arm=(policy_decisions or PolicyTurnDecisions()).arm("model", "default"),
+                tool_arm=(policy_decisions or PolicyTurnDecisions()).arm("tool", "planner"),
+                vision_needed=decision.intent_type == "vision",
+                tool_used=tool_result is not None,
             )
         )
 
         self._write_reward(reward_result)
 
-        if self.bandit_enabled:
+        if self.policy_manager.enabled and policy_decisions is not None:
+            self.policy_manager.update(policy_decisions, reward_result.total)
+        elif self.bandit_enabled:
             self.bandit.update(style_arm, reward_result.total)
 
         return reward_result
