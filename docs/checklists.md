@@ -45,6 +45,11 @@
 - ToolRegistry 能注册和查找工具。
 - 工具结果结构统一。
 - 高风险工具需要确认。
+- `note` / `reminder` 等副作用工具第一次请求不写文件。
+- 用户回复“确认”后，pending confirmation 能执行原工具。
+- 用户回复“取消”后，pending confirmation 不执行工具。
+- `weather` / `web_search` disabled 时不请求网络。
+- 外部工具 fake provider 测试不依赖 API key。
 - 工具调用被日志记录。
 
 ## 记忆验收
@@ -55,6 +60,7 @@
 - 能写入偏好记忆。
 - 能区分事实和偏好。
 - 能删除或覆盖记忆。
+- fact 和 preference 的覆盖/删除不会串类型。
 - 记忆不会保存 API key。
 - 检索结果可测试。
 

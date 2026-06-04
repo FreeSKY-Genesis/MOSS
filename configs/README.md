@@ -42,6 +42,7 @@
 
 - `agent.agent.enabled`
 - `agent.agent.runtime`
+- `agent.agent.confirmation_ttl_seconds`
 - `agent.react.max_tool_steps`
 - `agent.guardrails`
 - `agent.planner.provider`
@@ -56,6 +57,47 @@
 
 `agent.memory.extractor.write_on_tool_turn` 默认关闭，工具调用回合不会额外写长期记忆。
 默认 `agent.planner.provider=llm` 且 `fallback=none`，行为和工具判断不回退旧关键词规则。
+
+## Agent 工具配置
+
+`agent.yaml` 中的 `tools` 控制 Agent 可调用工具的路径、provider 和 timeout。
+
+### 副作用工具确认
+
+`note` 和 `reminder` 会写本地 JSONL，代码中默认要求确认。`agent.agent.confirmation_ttl_seconds` 控制待确认操作的过期时间：
+
+```yaml
+agent:
+  confirmation_ttl_seconds: 120
+```
+
+第一轮工具会返回 `confirmation_required`，用户回复“确认”后才执行，回复“取消”则不执行。
+
+### 外部查询工具
+
+默认不请求网络：
+
+```yaml
+tools:
+  weather:
+    provider: "disabled"
+  web_search:
+    provider: "disabled"
+```
+
+天气工具 provider：
+
+- `disabled`：不请求网络。
+- `wttr_in`：使用 wttr.in JSON 接口。
+- `http_json`：通用 HTTP JSON 服务。
+
+搜索工具 provider：
+
+- `disabled`：不请求网络。
+- `brave`：使用 Brave Search API，默认读取 `BRAVE_SEARCH_API_KEY`。
+- `http_json`：通用 HTTP JSON 服务。
+
+服务提供方密钥只能写环境变量名，例如 `MOSS_WEATHER_API_KEY`、`MOSS_SEARCH_API_KEY`、`BRAVE_SEARCH_API_KEY`，不能把真实 key 写入 YAML。
 
 ## RL 策略配置
 
