@@ -55,8 +55,13 @@ class ToolExecutor:
                     safe_to_retry=True,
                 )
 
-            timeout_sec = max(0.001, float(getattr(tool, "timeout_sec", 10)))
-            tool_message = self._invoke_tool_node_with_timeout(decision, timeout_sec)
+            if getattr(tool, "has_side_effects", False):
+                tool_message = self._invoke_tool_node(decision)
+                timeout_scope = "tool_internal"
+            else:
+                timeout_sec = max(0.001, float(getattr(tool, "timeout_sec", 10)))
+                tool_message = self._invoke_tool_node_with_timeout(decision, timeout_sec)
+                timeout_scope = "main_thread_wait"
 
             if tool_message.status == "error":
                 return ToolResult(
@@ -67,7 +72,10 @@ class ToolExecutor:
                     error_message=str(tool_message.content),
                     latency_ms=self._latency_ms(start),
                     safe_to_retry=True,
-                    metadata={"executor": "langgraph.prebuilt.ToolNode"},
+                    metadata={
+                        "executor": "langgraph.prebuilt.ToolNode",
+                        "timeout_scope": timeout_scope,
+                    },
                 )
 
             return ToolResult(
@@ -76,7 +84,10 @@ class ToolExecutor:
                 result=_parse_tool_message_content(tool_message.content),
                 latency_ms=self._latency_ms(start),
                 safe_to_retry=False,
-                metadata={"executor": "langgraph.prebuilt.ToolNode"},
+                metadata={
+                    "executor": "langgraph.prebuilt.ToolNode",
+                    "timeout_scope": timeout_scope,
+                },
             )
         except KeyError as exc:
             return ToolResult(
@@ -95,7 +106,11 @@ class ToolExecutor:
                 error_message=f"工具 {decision.tool_name} 执行超过 timeout_sec。",
                 latency_ms=self._latency_ms(start),
                 safe_to_retry=True,
-                metadata={"executor": "langgraph.prebuilt.ToolNode"},
+                metadata={
+                    "executor": "langgraph.prebuilt.ToolNode",
+                    "timeout_scope": "main_thread_wait",
+                    "cancellation": "best_effort",
+                },
             )
         except Exception as exc:
             return ToolResult(

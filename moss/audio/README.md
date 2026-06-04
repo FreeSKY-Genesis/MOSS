@@ -85,3 +85,4 @@ normalize_simplified: true
 ## 已修复问题
 
 - `record_until_silence()` 开始录音时不再重复保存触发 chunk；`tests/test_audio_recorder.py` 使用 fake `InputStream` 验证，不依赖真实麦克风。
+- `vad.pre_roll_ms=0` 时仍会保存触发录音的首个语音 chunk，不会把开头截掉。

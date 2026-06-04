@@ -155,7 +155,7 @@ safe_to_retry: bool
 工具失败不能直接让主语音链路崩溃。Executor 应把失败转换成可回答的错误信息。
 
 当前 Executor 使用 LangGraph `ToolNode` 调用工具，并把 `ToolMessage` 转回 MOSS 的 `ToolResult`，用于日志、奖励和回复构建。
-Executor 会读取工具的 `timeout_sec` 元数据做超时保护，超时返回 `error_type: timeout`，不会让主链路一直阻塞。
+Executor 会读取工具的 `timeout_sec` 元数据做超时保护。非副作用工具超时返回 `error_type: timeout`，不会让主链路一直阻塞；结果里的 `metadata.timeout_scope=main_thread_wait` 表示这是主线程等待超时，底层执行取消是 best-effort。副作用工具在用户确认后以前台方式执行，不能依赖后台线程取消来保证不写入，工具自身必须快速完成或内置网络 timeout。
 
 ## 工具协议
 
@@ -170,7 +170,7 @@ Executor 会读取工具的 `timeout_sec` 元数据做超时保护，超时返�
 - 是否需要用户确认。
 - 是否允许策略探索。
 
-高风险工具必须确认，例如发送、删除、支付、修改日程等。即使是本地 `note`、`reminder` 这类低风险副作用工具，也默认进入 pending confirmation：第一轮只说明将要执行什么，用户回复“确认”后才真正写入本地 JSONL；回复“取消”则丢弃待确认操作。
+高风险工具必须确认，例如发送、删除、支付、修改日程等。即使是本地 `note`、`reminder` 这类低风险副作用工具，也默认进入 pending confirmation：第一轮只说明将要执行什么，用户回复“确认”后才真正写入本地 JSONL；回复“取消”则丢弃待确认操作。等待用户确认的轮次只写日志，不写 reward、不更新 RL policy；确认后的真实执行结果才进入奖励和策略更新。
 
 ## 第一批工具
 
@@ -196,7 +196,7 @@ Agent 后续要和自我进化模块对接，因此策略不要散落在 prompt 
 - 主动性策略：low、medium、high。
 
 当前这些策略已接入 `RLPolicyManager` 和上下文 Bandit。每轮只允许一个策略做探索，其它策略使用默认或当前最优动作，并把选择写入对话轮次日志。高风险任务不探索。
-当前接入点是实际主链路行为：风格和主动性会进入 LLM 提示词，记忆策略控制长期事实/偏好读取，视觉策略可追问或跳过摄像头，模型策略选择 `LLMRouter` 档位，工具策略控制确认和最小工具调用，澄清策略控制是否额外追问。
+当前接入点是实际主链路行为：风格和主动性会进入 LLM 提示词，记忆策略控制长期事实/偏好读取，视觉策略可追问或跳过摄像头，模型策略选择 `LLMRouter` 档位，工具策略控制确认和最小工具调用，澄清策略控制是否额外追问。`tool_minimal` 把外部或感知工具改写为澄清后，`legacy`、`langgraph`、`react` 三种运行时都会重新路由，本轮不执行工具；用户确认后继续执行原工具。
 
 ## LangGraph 和 LangChain 边界
 

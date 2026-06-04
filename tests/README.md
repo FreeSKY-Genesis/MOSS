@@ -17,10 +17,10 @@
 | `test_llm_router.py` | messages 构造、history 去重、服务提供方选择、本地 chat/completions 客户端。 |
 | `test_agent_planner.py` | 规划器实现后的 direct/clarify/tool 决策。 |
 | `test_agent_policies.py` | 风格/主动性、工具确认、最小工具调用、澄清和视觉策略行为。 |
-| `test_tool_executor.py` | 工具成功、失败、确认、超时结构。 |
+| `test_tool_executor.py` | 工具成功、失败、确认、非副作用超时和副作用执行语义。 |
 | `test_external_tools.py` | weather/web_search 的 disabled、provider 解析、缺 key 和 fake response。 |
 | `test_camera.py` | 图像预处理和 fake camera，不依赖真实摄像头。 |
-| `test_agent_controller.py` | Agent 开关、视觉禁用路径和 pending confirmation。 |
+| `test_agent_controller.py` | Agent 开关、视觉禁用路径、pending confirmation 和确认等待轮 reward 边界。 |
 | `test_memory.py` | JSONL 记忆、事实/偏好区分、敏感信息拒写、覆盖和删除。 |
 | `test_env.py` | `.env` 加载和不覆盖已有环境变量。 |
 | `test_script_env_loading.py` | 会触发 provider 的入口脚本必须加载 `.env`。 |

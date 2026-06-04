@@ -14,7 +14,7 @@
 | 应用入口 | `moss/app.py` | 包装 `run_dev()`，可作为包入口。 |
 | 主循环编排 | `moss/main.py` | 同步式语音对话循环，串联录音、STT、LLM、TTS、播放。 |
 | 固定录音 | `moss/audio/recorder.py` | `record_to_file()` 使用 sounddevice 录制 WAV。 |
-| VAD 录音 | `moss/audio/recorder.py` | `record_until_silence()` 已实现，触发 chunk 重复问题已修复并有 fake InputStream 回归测试；仍需真机实测。 |
+| VAD 录音 | `moss/audio/recorder.py` | `record_until_silence()` 已实现，触发 chunk 重复和 `pre_roll_ms=0` 丢首帧问题已修复并有 fake InputStream 回归测试；仍需真机实测。 |
 | 音频播放 | `moss/audio/player.py` | 支持完整播放 WAV。 |
 | 可打断播放 | `moss/audio/player.py` | 支持分块播放并检测 stop_event，仍需实测。 |
 | 手动播报打断 | `moss/audio/interrupt.py` | 播放期间可按回车设置 stop_event，终端表现仍需实测。 |

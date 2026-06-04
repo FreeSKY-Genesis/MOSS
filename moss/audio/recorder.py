@@ -132,7 +132,10 @@ class AudioRecorder:
                         record_start = time.monotonic()
                         print("[Recorder] 检测到语音，开始录音。")
 
-                        recorded_chunks.extend(list(pre_roll_buffer))
+                        start_chunks = list(pre_roll_buffer)
+                        if not start_chunks:
+                            start_chunks = [chunk]
+                        recorded_chunks.extend(start_chunks)
 
                 else:
                     recorded_chunks.append(chunk)

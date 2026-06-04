@@ -97,7 +97,7 @@ WakeWordGate.wait()
 
 ### VAD 触发 chunk 重复
 
-已修复。`record_until_silence()` 检测到开始说话时只写入 pre-roll buffer 中的 chunk，不再额外 append 当前触发 chunk。`tests/test_audio_recorder.py` 使用 fake `InputStream` 覆盖该边界，不依赖真实麦克风。
+已修复。`record_until_silence()` 检测到开始说话时只写入 pre-roll buffer 中的 chunk，不再额外 append 当前触发 chunk；`vad.pre_roll_ms=0` 时会把当前触发 chunk 作为起始音频写入，不会丢失开头。`tests/test_audio_recorder.py` 使用 fake `InputStream` 覆盖这些边界，不依赖真实麦克风。
 
 ### TTS 后端不稳定
 

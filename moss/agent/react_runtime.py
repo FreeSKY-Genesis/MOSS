@@ -57,6 +57,7 @@ class AgentReActRuntime:
 
         tool_result: ToolResult | None = None
         error_type: str | None = None
+        update_policy = True
 
         if decision.decision_type == "vision_call" and not self.host._vision_enabled():
             reply = "视觉功能当前未启用，无法打开摄像头。"
@@ -65,23 +66,37 @@ class AgentReActRuntime:
             reply = self.host.response_builder.build_clarification(decision)
         else:
             if decision.needs_tool and self.max_tool_steps > 0:
+                original_tool_decision = decision
                 decision = self.host._apply_tool_policy(decision, policy_decisions)
-                tool_result = self.host.executor.execute(decision, confirmed=False)
-                self.host._remember_pending_confirmation_if_needed(
-                    session_id=state.get("session_id", "local"),
-                    decision=decision,
-                    tool_result=tool_result,
-                    policy_decisions=policy_decisions,
-                    style_arm=style_arm,
-                    memory_context=memory_context,
-                )
-                self.host._log_tool(
-                    session_id=state.get("session_id", "local"),
-                    turn_id=int(state.get("turn_id", 0)),
-                    tool_result=tool_result,
-                )
+                if decision.decision_type == "clarify":
+                    self.host._remember_pending_tool_policy_confirmation(
+                        session_id=state.get("session_id", "local"),
+                        decision=original_tool_decision,
+                        policy_decisions=policy_decisions,
+                        style_arm=style_arm,
+                        memory_context=memory_context,
+                    )
+                    error_type = "awaiting_confirmation"
+                    update_policy = False
+                elif decision.needs_tool:
+                    tool_result = self.host.executor.execute(decision, confirmed=False)
+                    self.host._remember_pending_confirmation_if_needed(
+                        session_id=state.get("session_id", "local"),
+                        decision=decision,
+                        tool_result=tool_result,
+                        policy_decisions=policy_decisions,
+                        style_arm=style_arm,
+                        memory_context=memory_context,
+                    )
+                    self.host._log_tool(
+                        session_id=state.get("session_id", "local"),
+                        turn_id=int(state.get("turn_id", 0)),
+                        tool_result=tool_result,
+                    )
 
-            if tool_result is not None and tool_result.error_type == "confirmation_required":
+            if decision.decision_type == "clarify":
+                reply = self.host.response_builder.build_clarification(decision)
+            elif tool_result is not None and tool_result.error_type == "confirmation_required":
                 reply = self.host.response_builder.build_confirmation_request(decision)
             else:
                 llm_user_text = self.host._build_llm_user_text(
@@ -114,6 +129,7 @@ class AgentReActRuntime:
             policy_decisions=policy_decisions,
             start=start,
             error_type=error_type,
+            update_policy=update_policy,
         )
 
         return {
@@ -125,6 +141,7 @@ class AgentReActRuntime:
             "reply": reply,
             "reward_result": reward_result,
             "error_type": error_type,
+            "update_policy": update_policy,
         }
 
     @staticmethod

@@ -23,4 +23,5 @@ class AgentGraphState(TypedDict, total=False):
     llm_user_text: str
     reply: str
     error_type: Optional[str]
+    update_policy: bool
     reward_result: Optional[RewardResult]

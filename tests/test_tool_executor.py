@@ -135,6 +135,7 @@ def test_executor_executes_side_effect_tool_after_confirmation():
     )
 
     assert result.success is True
+    assert result.metadata["timeout_scope"] == "tool_internal"
 
 
 def test_executor_returns_timeout_for_slow_tool():
@@ -151,3 +152,5 @@ def test_executor_returns_timeout_for_slow_tool():
     assert result.success is False
     assert result.error_type == "timeout"
     assert result.safe_to_retry is True
+    assert result.metadata["timeout_scope"] == "main_thread_wait"
+    assert result.metadata["cancellation"] == "best_effort"

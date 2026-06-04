@@ -246,3 +246,112 @@ def test_agent_controller_pending_confirmation_can_cancel(tmp_path):
     assert result.reply == "已取消上一个待确认操作，不会执行。"
     assert result.tool_result is None
     assert not (tmp_path / "data/memory/notes.jsonl").exists()
+
+
+def test_agent_controller_tool_minimal_reroutes_to_clarify_without_tool(tmp_path):
+    controller = AgentController(
+        project_root=tmp_path,
+        config=_tool_minimal_config(runtime="legacy"),
+        llm=FakeLLM(),
+    )
+
+    result = controller.handle_turn("北京天气", session_id="s1", turn_id=1)
+
+    assert result.decision.decision_type == "clarify"
+    assert result.tool_result is None
+    assert "需要调用外部或感知工具" in result.reply
+    assert not (tmp_path / "data/logs/events/tools.jsonl").exists()
+
+    confirmed = controller.handle_turn("确认", session_id="s1", turn_id=2)
+
+    assert confirmed.tool_result is not None
+    assert confirmed.tool_result.tool_name == "weather"
+    assert confirmed.tool_result.success is True
+
+
+def test_pending_confirmation_wait_turn_does_not_update_reward_or_policy(tmp_path):
+    llm = LegacyConfirmLLM()
+    controller = AgentController(
+        project_root=tmp_path,
+        config=_confirmation_reward_config(),
+        llm=llm,
+    )
+
+    waiting = controller.handle_turn("帮我记一下明天买电池", session_id="s1", turn_id=1)
+
+    assert waiting.reward_result is None
+    assert waiting.tool_result is not None
+    assert waiting.tool_result.error_type == "confirmation_required"
+    assert not (tmp_path / "data/logs/rewards/rewards.jsonl").exists()
+    assert not (tmp_path / "data/memory/policies/tool_bandit.json").exists()
+    turns = load_jsonl(tmp_path / "data/logs/events/turns.jsonl")
+    assert turns[0]["error_type"] == "awaiting_confirmation"
+    assert turns[0]["tool_success"] is None
+
+    confirmed = controller.handle_turn("确认", session_id="s1", turn_id=2)
+
+    assert confirmed.reward_result is not None
+    rewards = load_jsonl(tmp_path / "data/logs/rewards/rewards.jsonl")
+    assert len(rewards) == 1
+    assert rewards[0]["turn_id"] == 2
+    assert (tmp_path / "data/memory/policies/tool_bandit.json").exists()
+
+
+def _tool_minimal_config(runtime: str):
+    return {
+        "dev": {"runtime": {"max_turns": 2}},
+        "agent": {
+            "agent": {"runtime": runtime},
+            "planner": {"provider": "rule"},
+            "memory": {"enabled": False},
+            "style": {"response_length": "balanced", "proactive_level": "low"},
+        },
+        "vision": {"vision": {"enabled": False}},
+        "logging": {
+            "logging": {
+                "enabled": True,
+                "schema_version": "1.0",
+                "turn_log_path": "data/logs/events/turns.jsonl",
+                "tool_log_path": "data/logs/events/tools.jsonl",
+                "reward_log_path": "data/logs/rewards/rewards.jsonl",
+                "redact_text": True,
+                "max_text_chars": 500,
+            }
+        },
+        "rewards": {
+            "rewards": {"enabled": False},
+            "bandit": {"enabled": False},
+            "explore_policy_order": ["tool"],
+            "policies": {
+                "tool": {
+                    "enabled": True,
+                    "contextual": True,
+                    "policy_path": "data/memory/policies/tool_bandit.json",
+                    "epsilon": 0.0,
+                    "min_count_before_explore": 1,
+                    "default_arm": "tool_minimal",
+                    "arms": ["tool_minimal"],
+                },
+            },
+        },
+    }
+
+
+def _confirmation_reward_config():
+    config = _tool_minimal_config(runtime="legacy")
+    config["agent"]["planner"] = {"provider": "llm", "fallback": "none"}
+    config["agent"]["tools"] = {"note": {"path": "data/memory/notes.jsonl"}}
+    config["rewards"]["rewards"] = {
+        "enabled": True,
+        "weights": {"turn_success": 1.0, "tool_success": 1.0},
+    }
+    config["rewards"]["policies"]["tool"] = {
+        "enabled": True,
+        "contextual": True,
+        "policy_path": "data/memory/policies/tool_bandit.json",
+        "epsilon": 0.0,
+        "min_count_before_explore": 1,
+        "default_arm": "planner",
+        "arms": ["planner"],
+    }
+    return config

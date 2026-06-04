@@ -9,6 +9,7 @@ from moss.agent.tools.base import ToolResult
 
 
 RouteName = Literal["clarify", "vision_disabled", "execute_tool", "direct_answer"]
+AfterToolRouteName = Literal["clarify", "direct_answer"]
 
 
 class AgentGraphRuntime:
@@ -61,7 +62,14 @@ class AgentGraphRuntime:
         )
         graph.add_edge("clarify", "finalize")
         graph.add_edge("vision_disabled", "finalize")
-        graph.add_edge("execute_tool", "direct_answer")
+        graph.add_conditional_edges(
+            "execute_tool",
+            self._route_after_tool,
+            {
+                "clarify": "clarify",
+                "direct_answer": "direct_answer",
+            },
+        )
         graph.add_edge("direct_answer", "finalize")
         graph.add_edge("finalize", END)
 
@@ -126,6 +134,12 @@ class AgentGraphRuntime:
 
         return "direct_answer"
 
+    def _route_after_tool(self, state: AgentGraphState) -> AfterToolRouteName:
+        decision = state["decision"]
+        if decision.decision_type == "clarify":
+            return "clarify"
+        return "direct_answer"
+
     def _clarify(self, state: AgentGraphState) -> AgentGraphState:
         decision = state["decision"]
         return {
@@ -146,6 +160,23 @@ class AgentGraphRuntime:
                 history=state.get("history", []),
             ),
         )
+        if decision.decision_type == "clarify":
+            self.host._remember_pending_tool_policy_confirmation(
+                session_id=state.get("session_id", "local"),
+                decision=state["decision"],
+                policy_decisions=state.get("policy_decisions"),
+                style_arm=state.get("style_arm", self.host.style_policy.response_length),
+                memory_context=state.get("memory_context", ""),
+            )
+            return {
+                "decision": decision,
+                "tool_result": None,
+                "error_type": "awaiting_confirmation",
+                "update_policy": False,
+            }
+        if not decision.needs_tool:
+            return {"decision": decision, "tool_result": None}
+
         tool_result = self._execute_langchain_tool(decision)
         self.host._remember_pending_confirmation_if_needed(
             session_id=state.get("session_id", "local"),
@@ -215,6 +246,7 @@ class AgentGraphRuntime:
             policy_decisions=state.get("policy_decisions"),
             start=float(state.get("start_time", 0.0)),
             error_type=state.get("error_type"),
+            update_policy=bool(state.get("update_policy", True)),
         )
 
         return {"reward_result": reward_result}

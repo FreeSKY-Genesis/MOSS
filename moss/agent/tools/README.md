@@ -33,6 +33,7 @@ metadata
 - `note` 和 `reminder` 会写入 `data/memory/*.jsonl`，必须用户确认后执行。
 - `camera_describe` 通过 `moss/vision` 抓图、预处理并调用 VLM。
 - `weather` 和 `web_search` 默认不请求网络；启用 provider 后必须配置 timeout，缺少 key 时返回 `not_configured`。
+- 副作用工具确认后以前台方式执行，不走 executor 的后台等待超时；工具自身必须快速完成或内置 timeout。
 - 高风险工具仍不在第一批范围内。
 
 ## 外部工具配置
@@ -69,3 +70,4 @@ tools:
 - 超时可控。
 - 是否有副作用被明确标记。
 - 有副作用工具默认 `requires_confirmation: true`。
+- 有副作用工具不能依赖后台线程取消来保证不写入。

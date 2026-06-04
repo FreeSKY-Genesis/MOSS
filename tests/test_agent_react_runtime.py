@@ -91,6 +91,29 @@ def test_react_runtime_direct_answer_uses_react_trace(tmp_path):
     assert "Act: direct_answer" in llm.last_user_text
 
 
+def test_react_tool_minimal_reroutes_to_clarify_without_tool(tmp_path):
+    llm = ReActToolLLM()
+    controller = AgentController(
+        project_root=tmp_path,
+        config=_tool_minimal_config(),
+        llm=llm,
+    )
+
+    result = controller.handle_turn("北京天气", session_id="s1", turn_id=1)
+
+    assert result.decision.decision_type == "clarify"
+    assert result.tool_result is None
+    assert "需要调用外部或感知工具" in result.reply
+    assert not (tmp_path / "data/logs/events/tools.jsonl").exists()
+    assert llm.last_user_text == ""
+
+    confirmed = controller.handle_turn("确认", session_id="s1", turn_id=2)
+
+    assert confirmed.tool_result is not None
+    assert confirmed.tool_result.tool_name == "weather"
+    assert confirmed.tool_result.success is True
+
+
 def _config(runtime: str):
     return {
         "dev": {"runtime": {"max_turns": 2}},
@@ -120,3 +143,25 @@ def _config(runtime: str):
             "policies": {},
         },
     }
+
+
+def _tool_minimal_config():
+    config = _config(runtime="react")
+    config["agent"]["planner"] = {"provider": "rule"}
+    config["rewards"] = {
+        "rewards": {"enabled": False},
+        "bandit": {"enabled": False},
+        "explore_policy_order": ["tool"],
+        "policies": {
+            "tool": {
+                "enabled": True,
+                "contextual": True,
+                "policy_path": "data/memory/policies/tool_bandit.json",
+                "epsilon": 0.0,
+                "min_count_before_explore": 1,
+                "default_arm": "tool_minimal",
+                "arms": ["tool_minimal"],
+            },
+        },
+    }
+    return config

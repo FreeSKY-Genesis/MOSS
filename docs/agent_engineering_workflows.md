@@ -8,10 +8,10 @@
 
 - RL 策略动作接入真实 Agent 运行路径，不只写日志。
 - `legacy`、`langgraph`、`react` 三种运行时都支持副作用工具 pending confirmation。
-- `ToolExecutor` 支持确认拦截、结构化错误和工具级超时。
+- `ToolExecutor` 支持确认拦截、结构化错误和非副作用工具主线程等待超时。
 - `weather` / `web_search` 已有可配置 provider，默认不请求网络。
 - JSONL 记忆支持覆盖和删除，并保留敏感信息过滤。
-- VAD 自动录音不再重复保存触发 chunk，并有无硬件回归测试。
+- VAD 自动录音不再重复保存触发 chunk，`pre_roll_ms=0` 时也不会丢失首个语音 chunk，并有无硬件回归测试。
 
 仍需验收：
 
@@ -37,7 +37,7 @@
 | `memory` | `no_memory` / `use_preferences` / `use_facts` / `use_all` | 控制本轮读取哪些长期记忆。 |
 | `vision` | `planner_only` / `ask_before_vision` / `no_vision` / `prefer_vision` | 对视觉调用做执行前护栏或提升。 |
 | `model` | `default` / `fast` / `strong` | 作为 `policy_arm` 传给 `LLMRouter.chat()`。 |
-| `tool` | `planner` / `tool_safe` / `tool_fast` / `tool_minimal` / `ask_first` | 控制外部/感知工具是否先追问，或让低风险工具进入确认。 |
+| `tool` | `planner` / `tool_safe` / `tool_fast` / `tool_minimal` / `ask_first` | 控制外部/感知工具是否先追问，或让低风险工具进入确认；被改写成澄清后本轮不会执行工具，用户确认后可用原 `PlanDecision` 继续执行。 |
 | `clarify` | `planner` / `ask_when_uncertain` / `direct_when_low_risk` | 控制低风险澄清请求是否直接回答，或未知回答是否追问。 |
 
 单轮只允许 `explore_policy_order` 中第一个启用策略探索，其它策略使用默认或当前最优动作。高风险任务不探索。
@@ -86,7 +86,7 @@ agent:
   confirmation_ttl_seconds: 120
 ```
 
-确认请求不会被当成工具失败写入 reward；真正工具成功或失败会在用户确认后的下一轮计算。
+确认等待轮只写 turn/tool 事件日志，不写 reward，也不更新 Bandit/RL policy；真正工具成功或失败会在用户确认后的下一轮计算。取消和超时回复也不会使用原 pending policy 更新策略。
 
 ## 外部工具 provider
 
@@ -215,22 +215,24 @@ metadata
 | error_type | 含义 |
 | --- | --- |
 | `confirmation_required` | 工具需要用户确认，未执行。 |
-| `timeout` | 工具超过 `timeout_sec`，主链路可继续。 |
+| `timeout` | 非副作用工具超过 `timeout_sec`，主链路可继续。 |
 | `tool_not_found` | Planner 选择了未注册工具。 |
 | `tool_error` | LangGraph ToolNode 返回工具错误。 |
 | Python 异常名 | 工具或执行器抛出未分类异常。 |
 
-`timeout_sec` 从工具元数据读取。网络工具必须配置 timeout。
+`timeout_sec` 从工具元数据读取。网络工具必须配置 timeout。当前 executor 对非副作用工具使用主线程等待超时，超时结果会带上 `metadata.timeout_scope=main_thread_wait` 和 `metadata.cancellation=best_effort`；副作用工具确认后以前台方式执行，要求工具自身保持快速、本地或内置网络 timeout，避免“主链路已返回 timeout 但后台仍在写入”的副作用歧义。
 
 ## VAD 录音边界
 
 已修复：
 
 - `record_until_silence()` 检测到开始说话时，当前 chunk 已在 pre-roll buffer 中，不再额外 append 一次。
+- 当 `vad.pre_roll_ms=0` 时，当前触发 chunk 会作为起始音频写入，不会录出缺开头的音频。
 
 测试：
 
 - `tests/test_audio_recorder.py` 使用 fake `InputStream` 和 fake `sf.write`，验证写出的音频只包含一次触发 chunk。
+- 同一测试文件覆盖 `pre_roll_ms=0` 的边界。
 - 测试不打开真实麦克风。
 
 仍需真机调参：
@@ -271,10 +273,11 @@ PYTHONPYCACHEPREFIX=/private/tmp/moss_pycache python3 -m compileall -q moss
 
 - 副作用工具第一次请求不写文件，确认后才写文件。
 - 取消 pending confirmation 后不写文件。
+- pending confirmation 等待轮不写 reward、不更新 policy；确认执行轮才更新。
+- `tool_minimal` 将外部/感知工具改成澄清时，三种运行时第一轮都不执行工具，用户确认后继续执行原工具。
 - 工具超时返回结构化 `timeout`。
 - `weather` / `web_search` disabled 时不请求网络。
 - fake provider 能解析结构化结果。
 - 记忆可覆盖、可删除，敏感内容仍被拒绝。
 - VAD 触发 chunk 不重复。
 - 文档中的状态不把真实网络、真实 VLM、真实长语音链路写成已稳定。
-

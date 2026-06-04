@@ -45,7 +45,7 @@ START
   -> route
       -> clarify
       -> vision_disabled
-      -> execute_tool      # 副作用工具会先进入 pending confirmation
+      -> execute_tool      # 工具策略可能重新路由到 clarify；副作用工具会先进入 pending confirmation
       -> direct_answer
   -> finalize          # 写记忆、写轮次日志、计算奖励、更新策略
   -> END
@@ -105,4 +105,10 @@ Agent 不应该直接操作麦克风、摄像头、音箱。它应该调用 audi
 4. 用户回复“确认”后，Controller 用同一个 `PlanDecision` 和 `confirmed=True` 执行工具。
 5. 用户回复“取消”或超过 `agent.confirmation_ttl_seconds` 后，待确认操作失效。
 
-这个确认流适用于 `legacy`、`langgraph` 和 `react` 三种运行时。当前 pending 状态只在进程内存中保存，重启后不会恢复。
+这个确认流适用于 `legacy`、`langgraph` 和 `react` 三种运行时。确认等待轮只写日志，不写 reward、不更新 RL policy；确认后的真实执行轮才参与奖励和策略更新。当前 pending 状态只在进程内存中保存，重启后不会恢复。
+
+## 工具策略和超时
+
+`tool_minimal` 会把 `weather`、`web_search`、`camera_describe` 这类外部或感知工具改写为澄清请求。改写后运行时会重新路由到 `clarify`，本轮不会执行工具，也不会写工具日志；用户回复“确认”后会用原始 `PlanDecision` 和参数继续执行。
+
+非副作用工具通过 executor 的主线程等待超时保护主链路；结果中 `metadata.timeout_scope=main_thread_wait` 表示这是等待超时而不是强杀底层执行。副作用工具确认后以前台方式执行，工具自身必须保持快速或内置 timeout，避免后台继续写入造成语义歧义。

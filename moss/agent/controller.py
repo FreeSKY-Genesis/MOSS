@@ -247,9 +247,48 @@ class AgentController:
 
         tool_result: ToolResult | None = None
         if decision.needs_tool:
+            original_tool_decision = decision
             decision = self._apply_tool_policy(decision, policy_decisions)
-            tool_result = self.executor.execute(decision, confirmed=False)
-            self._log_tool(session_id=session_id, turn_id=turn_id, tool_result=tool_result)
+            if decision.decision_type == "clarify":
+                memory_context = self._build_memory_context(
+                    user_text,
+                    policy_decisions=policy_decisions,
+                )
+                self._remember_pending_tool_policy_confirmation(
+                    session_id=session_id,
+                    decision=original_tool_decision,
+                    policy_decisions=policy_decisions,
+                    style_arm=style_arm,
+                    memory_context=memory_context,
+                )
+                reply = self.response_builder.build_clarification(decision)
+                self._record_turn(user_text, reply)
+                reward_result = self._finalize_turn(
+                    session_id=session_id,
+                    turn_id=turn_id,
+                    user_text=user_text,
+                    reply=reply,
+                    decision=decision,
+                    tool_result=None,
+                    memory_context="",
+                    style_arm=style_arm,
+                    policy_decisions=policy_decisions,
+                    start=start,
+                    error_type="awaiting_confirmation",
+                    update_policy=False,
+                )
+                return AgentTurnResult(
+                    reply=reply,
+                    decision=decision,
+                    memory_context=memory_context,
+                    reward_result=reward_result,
+                    style_arm=style_arm,
+                    policy_decisions=policy_decisions,
+                )
+
+            if decision.needs_tool:
+                tool_result = self.executor.execute(decision, confirmed=False)
+                self._log_tool(session_id=session_id, turn_id=turn_id, tool_result=tool_result)
 
         memory_context = self._build_memory_context(user_text, policy_decisions=policy_decisions)
         self._remember_pending_confirmation_if_needed(
@@ -419,6 +458,8 @@ class AgentController:
             style_arm=pending.style_arm,
             policy_decisions=pending.policy_decisions,
             start=start,
+            error_type=reason,
+            update_policy=False,
         )
         return AgentTurnResult(
             reply=reply,
@@ -438,6 +479,25 @@ class AgentController:
         memory_context: str,
     ) -> None:
         if tool_result is None or tool_result.error_type != "confirmation_required":
+            return
+
+        self.pending_confirmations[session_id] = PendingToolConfirmation(
+            decision=decision,
+            policy_decisions=policy_decisions,
+            style_arm=style_arm,
+            memory_context=memory_context,
+            created_at=time.monotonic(),
+        )
+
+    def _remember_pending_tool_policy_confirmation(
+        self,
+        session_id: str,
+        decision: PlanDecision,
+        policy_decisions: PolicyTurnDecisions | None,
+        style_arm: str,
+        memory_context: str,
+    ) -> None:
+        if not decision.needs_tool:
             return
 
         self.pending_confirmations[session_id] = PendingToolConfirmation(
@@ -763,6 +823,7 @@ class AgentController:
         policy_decisions: PolicyTurnDecisions | None,
         start: float,
         error_type: str | None = None,
+        update_policy: bool = True,
     ) -> RewardResult | None:
         latency_ms = int((time.monotonic() - start) * 1000)
         tool_success = tool_result.success if tool_result is not None else None
@@ -771,7 +832,7 @@ class AgentController:
         )
         tool_success = None if awaiting_confirmation else tool_success
         final_error_type = error_type or (
-            None
+            "awaiting_confirmation"
             if awaiting_confirmation
             else tool_result.error_type
             if tool_result and not tool_result.success
@@ -805,7 +866,7 @@ class AgentController:
             )
         )
 
-        if not self.reward_enabled:
+        if awaiting_confirmation or not update_policy or not self.reward_enabled:
             return None
 
         reward_result = self.reward_engine.score(

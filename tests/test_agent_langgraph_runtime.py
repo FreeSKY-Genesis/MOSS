@@ -269,3 +269,66 @@ def test_langgraph_converts_planner_error_to_clarify(tmp_path):
     assert result.decision.decision_type == "clarify"
     assert result.decision.reason.startswith("planner_error:")
     assert result.reply == "我需要再确认一下你的需求。"
+
+
+def test_langgraph_tool_minimal_reroutes_to_clarify_without_tool(tmp_path):
+    require_langgraph()
+
+    controller = AgentController(
+        project_root=tmp_path,
+        config=_tool_minimal_config(),
+        llm=ToolPlanningLLM(),
+    )
+
+    result = controller.handle_turn("北京天气", session_id="s1", turn_id=1)
+
+    assert result.decision.decision_type == "clarify"
+    assert result.tool_result is None
+    assert "需要调用外部或感知工具" in result.reply
+    assert not (tmp_path / "data/logs/events/tools.jsonl").exists()
+
+    confirmed = controller.handle_turn("确认", session_id="s1", turn_id=2)
+
+    assert confirmed.tool_result is not None
+    assert confirmed.tool_result.tool_name == "weather"
+    assert confirmed.tool_result.success is True
+
+
+def _tool_minimal_config():
+    return {
+        "dev": {"runtime": {"max_turns": 2}},
+        "agent": {
+            "agent": {"runtime": "langgraph"},
+            "planner": {"provider": "rule"},
+            "memory": {"enabled": False},
+            "style": {"response_length": "balanced", "proactive_level": "low"},
+        },
+        "vision": {"vision": {"enabled": False}},
+        "logging": {
+            "logging": {
+                "enabled": True,
+                "schema_version": "1.0",
+                "turn_log_path": "data/logs/events/turns.jsonl",
+                "tool_log_path": "data/logs/events/tools.jsonl",
+                "reward_log_path": "data/logs/rewards/rewards.jsonl",
+                "redact_text": True,
+                "max_text_chars": 500,
+            }
+        },
+        "rewards": {
+            "rewards": {"enabled": False},
+            "bandit": {"enabled": False},
+            "explore_policy_order": ["tool"],
+            "policies": {
+                "tool": {
+                    "enabled": True,
+                    "contextual": True,
+                    "policy_path": "data/memory/policies/tool_bandit.json",
+                    "epsilon": 0.0,
+                    "min_count_before_explore": 1,
+                    "default_arm": "tool_minimal",
+                    "arms": ["tool_minimal"],
+                },
+            },
+        },
+    }
