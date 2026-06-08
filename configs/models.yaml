@@ -19,15 +19,17 @@ deepseek:
   chat_endpoint: "/chat/completions"
 
 openai:
-  # OpenAI Responses API。密钥只放 .env：OPENAI_API_KEY=...
-  base_url: "https://api.openai.com/v1"
+  # OpenAI Responses API。当前走用户提供的 OpenAI-compatible 代理；密钥只放 .env：OPENAI_API_KEY=...
+  base_url: "http://38.165.40.237:8080/v1"
   api_key_env: "OPENAI_API_KEY"
   responses_endpoint: "/responses"
   model: "gpt-5.5"
-  # 低延迟优先：GPT-5.1+ 推荐 none；如果模型不支持 none，再改成 minimal。
-  reasoning_effort: "none"
+  # 传给 Responses API 的推理强度；代理侧需支持该枚举。
+  reasoning_effort: "xhigh"
   # 低延迟优先：减少输出长度。
   text_verbosity: "low"
+  # 不让 Responses API 存储请求/响应内容。
+  disable_response_storage: true
   # 部分推理模型不接受 temperature，默认不发送；如确认模型支持可改为 true。
   temperature_supported: false
 

@@ -19,6 +19,20 @@ qwen:
   api_key_env: "DASHSCOPE_API_KEY"
 ```
 
+如果切换到 OpenAI provider，仍只在 `.env` 写环境变量值：
+
+```bash
+OPENAI_API_KEY=替换为你的_openai_api_key
+```
+
+当前 OpenAI provider 默认走用户提供的 OpenAI-compatible 代理地址：
+
+```yaml
+openai:
+  base_url: "http://38.165.40.237:8080/v1"
+  api_key_env: "OPENAI_API_KEY"
+```
+
 ## 当前代码行为
 
 仓库入口会先加载根目录 `.env`，再读取 YAML 配置并创建服务提供方客户端。

@@ -74,6 +74,8 @@ DASHSCOPE_API_KEY=替换为你的_dashscope_api_key
 OPENAI_API_KEY=替换为你的_openai_api_key
 ```
 
+当前 OpenAI provider 的 `base_url` 默认是 `http://38.165.40.237:8080/v1`，通过 OpenAI-compatible Responses API 代理调用，不直接访问官方 OpenAI 地址。
+
 运行自动化测试：
 
 ```bash

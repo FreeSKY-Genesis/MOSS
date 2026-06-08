@@ -292,9 +292,11 @@ llm:
   provider: "openai"
 
 openai:
+  base_url: "http://38.165.40.237:8080/v1"
   model: "gpt-5.5"
-  reasoning_effort: "none"
+  reasoning_effort: "xhigh"
   text_verbosity: "low"
+  disable_response_storage: true
 ```
 
 `LLMRouter` 是惰性初始化：创建路由时不读 key，真正调用模型时才读当前服务提供方的 key。

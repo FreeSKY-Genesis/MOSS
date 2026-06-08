@@ -116,7 +116,7 @@ class LLMRouter:
         if provider in {"openai", "chatgpt"}:
             openai_cfg = self.models_config["openai"]
             return OpenAIResponsesClient(
-                base_url=openai_cfg.get("base_url", "https://api.openai.com/v1"),
+                base_url=openai_cfg.get("base_url", "http://38.165.40.237:8080/v1"),
                 api_key_env=openai_cfg.get("api_key_env", "OPENAI_API_KEY"),
                 responses_endpoint=openai_cfg.get("responses_endpoint", "/responses"),
                 model=llm_cfg.get("model", openai_cfg.get("model", "gpt-5.5")),
@@ -124,6 +124,7 @@ class LLMRouter:
                 temperature_supported=bool(openai_cfg.get("temperature_supported", False)),
                 reasoning_effort=str(openai_cfg.get("reasoning_effort", "none")),
                 text_verbosity=str(openai_cfg.get("text_verbosity", "low")),
+                disable_response_storage=bool(openai_cfg.get("disable_response_storage", True)),
             )
 
         raise ValueError(f"不支持的 LLM provider: {provider}")

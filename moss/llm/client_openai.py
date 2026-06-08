@@ -26,6 +26,7 @@ class OpenAIResponsesClient(BaseLLMClient):
         temperature_supported: bool = False,
         reasoning_effort: str = "none",
         text_verbosity: str = "low",
+        disable_response_storage: bool = True,
     ):
         self.base_url = base_url.rstrip("/")
         self.api_key_env = api_key_env
@@ -35,6 +36,7 @@ class OpenAIResponsesClient(BaseLLMClient):
         self.temperature_supported = temperature_supported
         self.reasoning_effort = reasoning_effort
         self.text_verbosity = text_verbosity
+        self.disable_response_storage = disable_response_storage
 
         self.api_key = os.getenv(api_key_env)
 
@@ -61,6 +63,9 @@ class OpenAIResponsesClient(BaseLLMClient):
             "input": self._to_responses_input(messages),
             "max_output_tokens": max_tokens,
         }
+
+        if self.disable_response_storage:
+            payload["store"] = False
 
         if self.reasoning_effort:
             payload["reasoning"] = {

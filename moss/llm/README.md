@@ -23,6 +23,11 @@
 llm:
   provider: "openai"
   model: "gpt-5.5"
+
+openai:
+  base_url: "http://38.165.40.237:8080/v1"
+  reasoning_effort: "xhigh"
+  disable_response_storage: true
 ```
 
 `.env` 中配置：
@@ -31,17 +36,18 @@ llm:
 OPENAI_API_KEY=替换为你的_openai_api_key
 ```
 
-OpenAI 服务提供方使用 Responses API。`LLMRouter` 现在是惰性初始化，只有真正调用 `chat()` 或 `chat_messages()` 时才读取 API key。
+OpenAI 服务提供方使用 Responses API，当前默认走 `http://38.165.40.237:8080/v1` 这个 OpenAI-compatible 代理地址，不直接访问官方 `api.openai.com`。`LLMRouter` 现在是惰性初始化，只有真正调用 `chat()` 或 `chat_messages()` 时才读取 API key。
 
-为了降低交互延迟，OpenAI 服务提供方默认发送：
+OpenAI 服务提供方默认发送：
 
 ```yaml
 openai:
-  reasoning_effort: "none"
+  reasoning_effort: "xhigh"
   text_verbosity: "low"
+  disable_response_storage: true
 ```
 
-`reasoning_effort: "none"` 是 GPT-5.1 及之后模型的低延迟档，用于减少推理 token；如果实际模型接口返回不支持 `none`，可改成 `minimal`。`text_verbosity: "low"` 用于减少输出长度，适合语音对话。
+`reasoning_effort: "xhigh"` 传给代理侧的 Responses API 推理强度；如果实际模型接口返回不支持该枚举，需要按代理支持范围调整。`text_verbosity: "low"` 用于减少输出长度，适合语音对话。`disable_response_storage: true` 会在请求体里发送 `store: false`，避免服务端存储请求/响应内容。
 
 ## Qwen 配置
 
@@ -123,6 +129,7 @@ data/exports/post_training/post_training_manifest.json
 - `openai.responses_endpoint`
 - `openai.reasoning_effort`
 - `openai.text_verbosity`
+- `openai.disable_response_storage`
 - `local.*`
 - `ollama.*`
 - `llama_cpp.*`

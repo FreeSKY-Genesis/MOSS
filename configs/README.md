@@ -34,6 +34,7 @@
 - `audio.tts`
 - `models.llm`
 - `models.qwen`
+- `models.openai`
 - `models.local` / `models.ollama` / `models.llama_cpp`
 - `models.edge_models`
 - `models.post_training`
@@ -125,6 +126,7 @@ tools:
 
 | 配置 | 作用 | 说明 |
 | --- | --- | --- |
+| `openai` | OpenAI Responses API 服务提供方 | 当前默认 `base_url` 为用户提供的 OpenAI-compatible 代理地址；`disable_response_storage: true` 时请求体发送 `store: false`。 |
 | `local` / `ollama` / `llama_cpp` | 本地 OpenAI-compatible `chat/completions` 服务 | Python 进程不直接加载权重，只连接本地推理服务；`api_key_env` 可为空。 |
 | `edge_models` | 端侧模型产物登记表 | 只记录预训练量化模型、后训练 adapter 的元数据和路径，不提交模型文件。 |
 | `post_training` | 离线训练流程清单导出配置 | 记录 SFT/DPO/LoRA/QLoRA 可用数据位置和输出策略，训练不在 Mac 主链路或 Orange Pi 端执行。 |

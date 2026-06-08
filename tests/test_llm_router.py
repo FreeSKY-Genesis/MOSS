@@ -1,3 +1,7 @@
+from pathlib import Path
+
+import yaml
+
 from moss.llm.client_chat_completions import ChatCompletionsClient
 from moss.llm.client_openai import OpenAIResponsesClient
 from moss.llm.router import LLMRouter
@@ -51,7 +55,7 @@ def test_openai_client_extracts_nested_output_text():
     assert text == "你好"
 
 
-def test_openai_client_adds_low_latency_parameters(monkeypatch):
+def test_openai_client_adds_configured_responses_parameters(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     calls = []
 
@@ -76,16 +80,48 @@ def test_openai_client_adds_low_latency_parameters(monkeypatch):
     monkeypatch.setattr("moss.llm.client_openai.requests.post", fake_post)
 
     client = OpenAIResponsesClient(
-        base_url="https://api.openai.com/v1",
+        base_url="http://38.165.40.237:8080/v1",
         api_key_env="OPENAI_API_KEY",
         model="gpt-5.5",
-        reasoning_effort="none",
+        reasoning_effort="xhigh",
         text_verbosity="low",
+        disable_response_storage=True,
     )
 
     assert client.chat([{"role": "user", "content": "你好"}]) == "你好"
-    assert calls[0]["json"]["reasoning"] == {"effort": "none"}
+    assert calls[0]["url"] == "http://38.165.40.237:8080/v1/responses"
+    assert calls[0]["json"]["store"] is False
+    assert calls[0]["json"]["reasoning"] == {"effort": "xhigh"}
     assert calls[0]["json"]["text"] == {"verbosity": "low"}
+
+
+def test_models_config_openai_uses_proxy_responses_defaults():
+    config_path = Path(__file__).resolve().parents[1] / "configs" / "models.yaml"
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+
+    assert config["openai"]["base_url"] == "http://38.165.40.237:8080/v1"
+    assert config["openai"]["model"] == "gpt-5.5"
+    assert config["openai"]["reasoning_effort"] == "xhigh"
+    assert config["openai"]["disable_response_storage"] is True
+
+
+def test_router_openai_fallback_base_url_uses_proxy(monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    router = LLMRouter(
+        {
+            "llm": {
+                "provider": "openai",
+                "model": "gpt-5.5",
+            },
+            "openai": {
+                "api_key_env": "OPENAI_API_KEY",
+            },
+        }
+    )
+
+    client = router._build_client(router.models_config["llm"])
+
+    assert client.base_url == "http://38.165.40.237:8080/v1"
 
 
 def test_router_applies_model_policy_profile():
