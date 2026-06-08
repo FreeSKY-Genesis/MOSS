@@ -33,6 +33,7 @@ from moss.memory.long_memory import LongMemory
 from moss.memory.preference_memory import PreferenceMemory
 from moss.memory.short_memory import ShortMemory
 from moss.memory.store import JsonlMemoryStore
+from moss.memory.summarizer import LLMSessionSummarizer, load_session_summary_config
 from moss.utils.config import resolve_project_path
 from moss.vision.camera import CameraClient
 from moss.vision.image_preprocess import ImagePreprocessor
@@ -69,9 +70,25 @@ class AgentController:
     ):
         self.project_root = Path(project_root)
         self.config = config
+        summary_cfg = _summary_config(config)
         self.llm = llm
         self.short_memory = short_memory or ShortMemory(
-            max_turns=int(config.get("dev", {}).get("runtime", {}).get("max_turns", 8))
+            max_turns=int(config.get("dev", {}).get("runtime", {}).get("max_turns", 8)),
+            summary_enabled=summary_cfg["enabled"],
+            summary_trigger_turns=summary_cfg["trigger_turns"],
+            summary_trigger_chars=summary_cfg["trigger_chars"],
+            summary_keep_recent_turns=summary_cfg["keep_recent_turns"],
+            summary_max_chars=summary_cfg["max_chars"],
+        )
+        self.summary_fail_open = summary_cfg["fail_open"]
+        self.summarizer = (
+            LLMSessionSummarizer(
+                llm=self.llm,
+                temperature=summary_cfg["temperature"],
+                max_tokens=summary_cfg["max_tokens"],
+            )
+            if summary_cfg["enabled"]
+            else None
         )
 
         self.rule_planner = AgentPlanner()
@@ -120,9 +137,10 @@ class AgentController:
         session_id: str = "local",
         turn_id: int = 0,
     ) -> AgentTurnResult:
+        active_history = self._history_or_short_memory(history)
         pending_result = self._handle_pending_confirmation(
             user_text=user_text,
-            history=history,
+            history=active_history,
             session_id=session_id,
             turn_id=turn_id,
         )
@@ -132,14 +150,14 @@ class AgentController:
         if self.graph_runtime is not None or self.react_runtime is not None:
             return self._handle_turn_runtime(
                 user_text=user_text,
-                history=history,
+                history=active_history,
                 session_id=session_id,
                 turn_id=turn_id,
             )
 
         return self._handle_turn_legacy(
             user_text=user_text,
-            history=history,
+            history=active_history,
             session_id=session_id,
             turn_id=turn_id,
         )
@@ -153,7 +171,7 @@ class AgentController:
     ) -> AgentTurnResult:
         state: AgentGraphState = {
             "user_text": user_text,
-            "history": history or [],
+            "history": history or self.short_memory.history_messages(),
             "session_id": session_id,
             "turn_id": turn_id,
             "start_time": time.monotonic(),
@@ -180,8 +198,9 @@ class AgentController:
         turn_id: int = 0,
     ) -> AgentTurnResult:
         start = time.monotonic()
+        active_history = history or self.short_memory.history_messages()
         try:
-            decision = self._plan_turn(user_text=user_text, history=history or [])
+            decision = self._plan_turn(user_text=user_text, history=active_history)
         except Exception as exc:
             decision = PlanDecision(
                 decision_type="clarify",
@@ -191,7 +210,7 @@ class AgentController:
             )
         policy_decisions = self._select_policies(
             decision=decision,
-            history=history or [],
+            history=active_history,
         )
         self._apply_policy_decisions(policy_decisions)
         decision = self._apply_vision_policy(decision, policy_decisions)
@@ -311,13 +330,13 @@ class AgentController:
         else:
             reply = self._chat_with_policy(
                 user_text=llm_user_text,
-                history=history or self.short_memory.messages,
+                history=active_history,
                 model_arm=policy_decisions.arm("model", "default"),
             )
 
         self._maybe_write_memory(
             user_text,
-            history=history or [],
+            history=active_history,
             tool_result=tool_result,
         )
         self._record_turn(user_text, reply)
@@ -351,6 +370,7 @@ class AgentController:
         session_id: str,
         turn_id: int,
     ) -> AgentTurnResult | None:
+        active_history = history or self.short_memory.history_messages()
         pending = self.pending_confirmations.get(session_id)
         if pending is None:
             return None
@@ -399,12 +419,12 @@ class AgentController:
         )
         reply = self._chat_with_policy(
             user_text=llm_user_text,
-            history=history or self.short_memory.messages,
+            history=active_history,
             model_arm=(pending.policy_decisions or PolicyTurnDecisions()).arm("model", "default"),
         )
         self._maybe_write_memory(
             user_text,
-            history=history or [],
+            history=active_history,
             tool_result=tool_result,
         )
         self._record_turn(user_text, reply)
@@ -581,6 +601,15 @@ class AgentController:
                 raise
             return self.llm.chat(user_text=user_text, history=history)
 
+    def _history_or_short_memory(
+        self,
+        history: List[Dict[str, str]] | None = None,
+    ) -> List[Dict[str, str]]:
+        if history:
+            return history
+
+        return self.short_memory.history_messages()
+
     def _maybe_write_memory(
         self,
         user_text: str,
@@ -611,6 +640,18 @@ class AgentController:
     def _record_turn(self, user_text: str, reply: str) -> None:
         self.short_memory.add_user(user_text)
         self.short_memory.add_assistant(reply)
+        self._summarize_short_memory_if_needed()
+
+    def _summarize_short_memory_if_needed(self) -> None:
+        if self.summarizer is None or not self.short_memory.should_summarize():
+            return
+
+        try:
+            self.short_memory.summarize_if_needed(self.summarizer.summarize_messages)
+        except Exception:
+            if not self.summary_fail_open:
+                raise
+            self.short_memory.trim_to_recent_window()
 
     def _vision_enabled(self) -> bool:
         return bool(self.config.get("vision", {}).get("vision", {}).get("enabled", False))
@@ -966,6 +1007,11 @@ def build_default_registry(project_root: Path, config: Dict[str, Any]) -> ToolRe
             camera_tool,
         ]
     )
+
+
+def _summary_config(config: Dict[str, Any]) -> Dict[str, Any]:
+    runtime_cfg = config.get("dev", {}).get("runtime", {})
+    return load_session_summary_config(runtime_cfg if isinstance(runtime_cfg, dict) else {})
 
 
 def _is_confirmation_text(text: str) -> bool:

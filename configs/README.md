@@ -25,6 +25,7 @@
 - `dev.runtime.max_turns`
 - `dev.runtime.listen_mode`
 - `dev.runtime.interrupt_enabled`
+- `dev.runtime.summary`
 - `audio.recorder`
 - `audio.vad`
 - `audio.wakeword_vad`
@@ -58,6 +59,26 @@
 
 `agent.memory.extractor.write_on_tool_turn` 默认关闭，工具调用回合不会额外写长期记忆。
 默认 `agent.planner.provider=llm` 且 `fallback=none`，行为和工具判断不回退旧关键词规则。
+
+## 会话摘要配置
+
+`dev.runtime.summary` 控制当前 session 的滚动摘要。开启后，主链路或 Agent
+会在对话超过阈值时，用 LLM 将早期对话和旧摘要合并成新的摘要，并只保留最近若干轮原文。
+
+| 字段 | 说明 | 默认 |
+| --- | --- | --- |
+| `enabled` | 是否启用当前 session 摘要。 | `false` |
+| `provider` | 摘要提供方；当前只支持 `llm`。 | `llm` |
+| `trigger_turns` | 当前原文消息达到多少轮后触发摘要。 | `12` |
+| `trigger_chars` | 当前原文消息字符数超过多少后触发摘要。 | `6000` |
+| `keep_recent_turns` | 摘要后保留最近多少轮原文。 | `6` |
+| `max_chars` | 滚动摘要最大字符数。 | `1200` |
+| `temperature` | 摘要 LLM 温度，建议保持确定性。 | `0.0` |
+| `max_tokens` | 摘要 LLM 最大输出 token。 | `512` |
+| `fail_open` | 摘要失败时是否继续主链路并只保留最近窗口。 | `true` |
+
+会话摘要不是长期记忆，不会写入 `data/memory/memory.jsonl`。长期事实和偏好仍由
+`agent.memory` 的记忆抽取器决定是否写入。
 
 ## Agent 工具配置
 

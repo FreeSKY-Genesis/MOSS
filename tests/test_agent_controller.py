@@ -19,6 +19,26 @@ class PolicyAwareFakeLLM(FakeLLM):
         return "fake reply"
 
 
+class SummaryAwareFakeLLM(FakeLLM):
+    def __init__(self):
+        self.summary_calls = 0
+
+    def chat_messages(self, messages, temperature=None, max_tokens=None):
+        if messages and "会话摘要器" in messages[0]["content"]:
+            self.summary_calls += 1
+            return "用户前面一直在测试滚动摘要。"
+        return """
+        {
+          "decision_type": "direct_answer",
+          "intent_type": "chat",
+          "risk_level": "low",
+          "tool_name": null,
+          "tool_args": {},
+          "reason": "普通聊天"
+        }
+        """
+
+
 def test_agent_controller_respects_disabled_vision(tmp_path):
     controller = AgentController(
         project_root=tmp_path,
@@ -38,6 +58,44 @@ def test_agent_controller_respects_disabled_vision(tmp_path):
 
     assert result.reply == "视觉功能当前未启用，无法打开摄像头。"
     assert result.decision.decision_type == "vision_call"
+
+
+def test_agent_controller_summarizes_short_memory_after_threshold(tmp_path):
+    llm = SummaryAwareFakeLLM()
+    controller = AgentController(
+        project_root=tmp_path,
+        config={
+            "dev": {
+                "runtime": {
+                    "max_turns": 4,
+                    "summary": {
+                        "enabled": True,
+                        "trigger_turns": 3,
+                        "keep_recent_turns": 1,
+                        "max_chars": 200,
+                    },
+                }
+            },
+            "agent": {
+                "agent": {"runtime": "legacy"},
+                "memory": {"enabled": False},
+                "planner": {"provider": "llm", "fallback": "none"},
+            },
+            "vision": {"vision": {"enabled": False}},
+        },
+        llm=llm,
+    )
+
+    for index in range(3):
+        controller.handle_turn(f"你好 {index}", session_id="s1", turn_id=index + 1)
+
+    assert llm.summary_calls == 1
+    assert controller.short_memory.summary == "用户前面一直在测试滚动摘要。"
+    assert controller.short_memory.messages == [
+        {"role": "user", "content": "你好 2"},
+        {"role": "assistant", "content": "fake reply"},
+    ]
+    assert "滚动摘要" in controller.short_memory.history_messages()[0]["content"]
 
 
 def test_agent_controller_writes_turn_reward_and_policy(tmp_path):

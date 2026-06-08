@@ -14,6 +14,7 @@ from moss.core.context import ConversationContext
 from moss.core.fsm import MOSSState, StateMachine
 from moss.core.session import SessionManager
 from moss.llm.router import LLMRouter
+from moss.memory.summarizer import LLMSessionSummarizer, load_session_summary_config
 from moss.utils.config import ensure_parent_dir, load_project_config, resolve_project_path
 from moss.utils.env import load_env_file
 
@@ -58,10 +59,18 @@ def run_dev(
     interrupt_enabled = bool(runtime_cfg.get("interrupt_enabled", True))
     max_turns = int(runtime_cfg.get("max_turns", 8))
     agent_enabled = bool(config.get("agent", {}).get("agent", {}).get("enabled", False))
+    summary_cfg = load_session_summary_config(runtime_cfg)
 
     fsm = StateMachine()
     session = SessionManager()
-    context = ConversationContext(max_turns=max_turns)
+    context = ConversationContext(
+        max_turns=max_turns,
+        summary_enabled=summary_cfg["enabled"] and not agent_enabled,
+        summary_trigger_turns=summary_cfg["trigger_turns"],
+        summary_trigger_chars=summary_cfg["trigger_chars"],
+        summary_keep_recent_turns=summary_cfg["keep_recent_turns"],
+        summary_max_chars=summary_cfg["max_chars"],
+    )
 
     recorder_cfg = audio_cfg["recorder"]
 
@@ -87,6 +96,15 @@ def run_dev(
     )
     tts = TTSClient(config=audio_cfg["tts"])
     llm = LLMRouter(models_config=models_cfg)
+    summarizer = (
+        LLMSessionSummarizer(
+            llm=llm,
+            temperature=summary_cfg["temperature"],
+            max_tokens=summary_cfg["max_tokens"],
+        )
+        if summary_cfg["enabled"] and not agent_enabled
+        else None
+    )
     agent = (
         AgentController(
             project_root=project_root,
@@ -163,15 +181,12 @@ def run_dev(
 
             print(f"\n你：{user_text}")
 
-            context.add_user_message(user_text)
-
             fsm.set_state(MOSSState.THINKING)
             print("\nMOSS 思考中...")
 
             if agent is not None:
                 agent_result = agent.handle_turn(
                     user_text=user_text,
-                    history=context.messages,
                     session_id=turn.session_id,
                     turn_id=turn.turn_id,
                 )
@@ -179,12 +194,18 @@ def run_dev(
             else:
                 reply = llm.chat(
                     user_text=user_text,
-                    history=context.messages,
+                    history=context.history_messages(),
                 )
 
             print(f"\nMOSS：{reply}")
 
-            context.add_assistant_message(reply)
+            if agent is None:
+                context.record_turn(user_text, reply)
+                _summarize_context_if_needed(
+                    context=context,
+                    summarizer=summarizer,
+                    fail_open=summary_cfg["fail_open"],
+                )
 
             fsm.set_state(MOSSState.SPEAKING)
             print("\n正在执行 TTS...")
@@ -239,3 +260,25 @@ def run_dev(
             print(f"[ERROR] {type(exc).__name__}: {exc}")
             print("进入下一轮。")
             fsm.set_state(MOSSState.IDLE)
+
+
+def _summarize_context_if_needed(
+    context: ConversationContext,
+    summarizer: LLMSessionSummarizer | None,
+    fail_open: bool,
+) -> None:
+    if summarizer is None or not context.should_summarize():
+        return
+
+    try:
+        if context.summarize_if_needed(summarizer.summarize_messages):
+            print("[Memory] 已更新当前会话滚动摘要。")
+    except Exception as exc:
+        if not fail_open:
+            raise
+
+        context.trim_to_recent_window()
+        print(
+            "[WARN] 会话摘要失败，已仅保留最近上下文："
+            f"{type(exc).__name__}: {exc}"
+        )

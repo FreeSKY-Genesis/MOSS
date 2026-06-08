@@ -104,6 +104,43 @@ def test_llm_planner_uses_structured_llm_decision():
     assert planner.chain.input_schema.__name__ == "PlanChainInput"
 
 
+def test_llm_planner_keeps_rolling_summary_when_compacting_history():
+    llm = FakeLLM(
+        json.dumps(
+            {
+                "decision_type": "direct_answer",
+                "intent_type": "chat",
+                "risk_level": "low",
+                "tool_name": None,
+                "tool_args": {},
+                "reason": "普通聊天",
+            }
+        )
+    )
+    planner = LLMPlanner(
+        llm=llm,
+        registry=ToolRegistry([EchoTool()]),
+        config={"agent": {"planner": {"provider": "llm", "temperature": 0.0, "max_tokens": 256}}},
+    )
+    history = [
+        {
+            "role": "system",
+            "content": "以下是当前会话早期内容的滚动摘要，仅用于理解上下文。\n用户在做 MOSS。",
+        }
+    ]
+    history.extend(
+        {"role": "user" if index % 2 == 0 else "assistant", "content": f"消息 {index}"}
+        for index in range(10)
+    )
+
+    planner.plan("继续", history=history)
+
+    human_content = llm.messages[1]["content"]
+    assert "用户在做 MOSS" in human_content
+    assert "消息 0" not in human_content
+    assert "消息 9" in human_content
+
+
 def test_llm_planner_falls_back_to_rule_planner_on_invalid_json():
     planner = LLMPlanner(
         llm=FakeLLM("not json"),

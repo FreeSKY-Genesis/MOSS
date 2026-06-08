@@ -227,7 +227,7 @@ def _normalize_plan_input(value: Any) -> Dict[str, Any]:
     history = data.get("history") or []
     return {
         "user_text": data.get("user_text", ""),
-        "history_json": json.dumps(history[-6:], ensure_ascii=False) if history else "[]",
+        "history_json": _compact_history_json(history),
         "memory_context": data.get("memory_context", ""),
         "style_instruction": data.get("style_instruction", ""),
     }
@@ -238,8 +238,22 @@ def _normalize_memory_input(value: Any) -> Dict[str, Any]:
     history = data.get("history") or []
     return {
         "user_text": data.get("user_text", ""),
-        "history_json": json.dumps(history[-6:], ensure_ascii=False) if history else "[]",
+        "history_json": _compact_history_json(history),
     }
+
+
+def _compact_history_json(history: List[Dict[str, str]], recent_limit: int = 6) -> str:
+    if not history:
+        return "[]"
+
+    summary_messages = [
+        message
+        for message in history
+        if message.get("role") == "system" and "滚动摘要" in message.get("content", "")
+    ]
+    recent_messages = [message for message in history if message not in summary_messages][-recent_limit:]
+    compacted = summary_messages[:1] + recent_messages
+    return json.dumps(compacted, ensure_ascii=False)
 
 
 def _planner_system_prompt() -> str:

@@ -107,7 +107,7 @@ class AgentReActRuntime:
                 )
                 reply = self.host._chat_with_policy(
                     user_text=self._with_react_trace(llm_user_text, decision, tool_result),
-                    history=history or self.host.short_memory.messages,
+                    history=history or self.host.short_memory.history_messages(),
                     model_arm=policy_decisions.arm("model", "default"),
                 )
 

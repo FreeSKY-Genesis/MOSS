@@ -18,3 +18,16 @@ runtime:
 
   # true 时：MOSS 播放 TTS 时，如果检测到用户说话或用户按回车，会尝试打断播放
   interrupt_enabled: true
+
+  # 当前 session 的滚动摘要。开启后会在上下文超过阈值时，用 LLM 把早期对话
+  # 合并进 summary，只保留最近若干轮原文；summary 不写入长期记忆。
+  summary:
+    enabled: false
+    provider: "llm"
+    trigger_turns: 12
+    trigger_chars: 6000
+    keep_recent_turns: 6
+    max_chars: 1200
+    temperature: 0.0
+    max_tokens: 512
+    fail_open: true

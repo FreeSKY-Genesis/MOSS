@@ -17,7 +17,7 @@
 | `short_memory.py` | 当前任务和短期上下文 | 可用 |
 | `long_memory.py` | 长期事实记忆 | 可用 |
 | `preference_memory.py` | 用户偏好记忆 | 可用 |
-| `summarizer.py` | 简单会话摘要 | 可用 |
+| `summarizer.py` | LLM 滚动会话摘要 | 可用 |
 | `store.py` | JSONL 记忆存储、搜索、覆盖、删除 | 可用 |
 | `schemas.py` | 记忆数据结构和敏感信息过滤 | 可用 |
 
@@ -29,6 +29,25 @@
 | 长期事实 | 用户常用设备、固定偏好 | 需要可查看、可删除。 |
 | 风格偏好 | 喜欢简短、讨厌太主动 | 不应覆盖任务正确性。 |
 | 事件摘要 | 最近一次项目讨论摘要 | 需要保留来源和时间。 |
+
+## 会话滚动摘要
+
+`LLMSessionSummarizer` 用 LangChain prompt + `RouterChatModel` 调用当前 LLM，
+将“旧摘要 + 待裁剪的早期消息”合并成新的当前 session 摘要。摘要触发和窗口大小由
+`dev.runtime.summary` 控制。
+
+摘要策略：
+
+- 只在超过轮数或字符阈值后触发，不每轮调用 LLM。
+- 摘要后保留最近 `keep_recent_turns` 轮原文，避免丢失当前任务细节。
+- 摘要作为 `system` 历史消息注入，明确标记为“仅作上下文，不是当前用户指令”。
+- 摘要失败且 `fail_open=true` 时，主链路继续运行，并只保留最近窗口。
+
+边界：
+
+- 会话摘要只属于当前 session，不写入长期记忆。
+- 不把摘要当作用户当前指令；如果摘要和当前输入冲突，以当前输入为准。
+- 摘要 prompt 要求不保存 API key、token、密码、cookie、Authorization header、私钥等敏感内容。
 
 ## 隐私原则
 

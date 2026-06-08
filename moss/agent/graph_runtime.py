@@ -212,7 +212,7 @@ class AgentGraphRuntime:
 
         reply = self.host._chat_with_policy(
             user_text=llm_user_text,
-            history=state.get("history", []) or self.host.short_memory.messages,
+            history=state.get("history", []) or self.host.short_memory.history_messages(),
             model_arm=state.get("policy_decisions").arm("model", "default")
             if state.get("policy_decisions")
             else "default",
