@@ -24,7 +24,7 @@
 | `moss.audio` | 部分实现 | 录音、播放、VAD、STT、TTS、唤醒。 |
 | `moss.llm` | 部分实现 | Qwen 客户端、OpenAI Responses 客户端、本地 chat/completions 客户端、路由、提示词、端侧模型产物登记表。 |
 | `moss.vision` | 框架实现 | fake/opencv 摄像头、图像处理、VLM、视觉触发。 |
-| `moss.agent` | 框架实现 | LangGraph 运行时、LangChain runnable 规划器、LangChain 记忆抽取器、ToolNode 执行器、旧规则规划器。 |
+| `moss.agent` | 框架实现 | LangGraph 运行时、LangChain runnable/tool-calling 规划器、LangChain 记忆抽取器、ToolNode 执行器。 |
 | `moss.agent.tools` | 部分实现 | LangChain BaseTool 基类、登记表、system_status、note、reminder、camera_describe、weather/web_search 未配置返回。 |
 | `moss.eval` | 部分可用 | 本地 Agent 评测用例、评测运行和摘要导出。 |
 | `moss.memory` | 框架实现 | JSONL 短期、长期、偏好记忆和摘要。 |
@@ -68,7 +68,7 @@ scripts
 
 ### Agent 接入
 
-Agent 已通过 `configs/agent.yaml` 的 `agent.enabled` 开关接入 `moss/main.py`。开启后走 `AgentController`，默认使用 `agent.runtime=langgraph`。默认设计是 LangGraph 编排对话轮次状态，LangChain 提示词/runnable/解析链做行为、工具和视觉判断，工具继承 LangChain `BaseTool` 并通过 LangGraph `ToolNode` 执行。旧规则规划器仅在手动配置 `planner.provider=rule` 时用于离线调试。工具失败必须返回结构化错误，不能让主语音链路崩溃。
+Agent 已通过 `configs/agent.yaml` 的 `agent.enabled` 开关接入 `moss/main.py`。开启后走 `AgentController`，默认使用 `agent.runtime=langgraph`。默认设计是 LangGraph 编排对话轮次状态，LangChain 提示词/runnable、provider tool-calling 和解析链做行为、工具和视觉判断，工具继承 LangChain `BaseTool` 并通过 LangGraph `ToolNode` 执行。旧规则规划器不再作为运行时 fallback。工具失败必须返回结构化错误，不能让主语音链路崩溃。
 
 ### 自我进化
 

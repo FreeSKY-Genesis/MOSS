@@ -149,3 +149,67 @@ def test_bandit_records_exploration_propensity(tmp_path):
 
     assert decision.reason == "epsilon_explore"
     assert decision.propensity == 0.5
+
+
+def test_bandit_supports_ucb1(tmp_path):
+    store = PolicyStore(
+        tmp_path / "policy.json",
+        arms=["brief", "balanced"],
+        default_arm="balanced",
+    )
+    bandit = EpsilonGreedyBandit(
+        store=store,
+        algorithm="ucb1",
+        min_count_before_explore=0,
+    )
+    bandit.update("brief", 1.0)
+    bandit.update("balanced", 0.2)
+
+    decision = bandit.select()
+
+    assert decision.algorithm == "ucb1"
+    assert decision.reason == "ucb1"
+
+
+def test_bandit_supports_softmax(tmp_path):
+    store = PolicyStore(
+        tmp_path / "policy.json",
+        arms=["brief", "balanced"],
+        default_arm="balanced",
+    )
+    bandit = EpsilonGreedyBandit(
+        store=store,
+        algorithm="softmax",
+        temperature=0.5,
+        min_count_before_explore=0,
+        rng=random.Random(1),
+    )
+    bandit.update("brief", 1.0)
+    bandit.update("balanced", 0.0)
+
+    decision = bandit.select()
+
+    assert decision.algorithm == "softmax"
+    assert decision.reason == "softmax_sample"
+    assert 0 < decision.propensity <= 1
+
+
+def test_bandit_supports_thompson(tmp_path):
+    store = PolicyStore(
+        tmp_path / "policy.json",
+        arms=["brief", "balanced"],
+        default_arm="balanced",
+    )
+    bandit = EpsilonGreedyBandit(
+        store=store,
+        algorithm="thompson",
+        min_count_before_explore=0,
+        rng=random.Random(1),
+    )
+    bandit.update("brief", 1.0)
+    bandit.update("balanced", 0.0)
+
+    decision = bandit.select()
+
+    assert decision.algorithm == "thompson"
+    assert decision.reason == "thompson_sample"

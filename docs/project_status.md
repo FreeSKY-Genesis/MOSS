@@ -34,14 +34,13 @@
 | 图片预处理 | `moss/vision/image_preprocess.py` | 支持 copy 和 pillow 后端，限制图片大小。 |
 | VLM 客户端 | `moss/vision/vlm.py` | 支持 fake 和 chat_completions VLM；后者表示协议，不限定模型厂商。 |
 | LangGraph Agent 运行时 | `moss/agent/graph_runtime.py` | 编排记忆、LLM 规划器、工具/直接回答/澄清、日志和奖励；单元测试和 fake LLM 冒烟检查已跑通，真实语音长链路待验收。 |
-| ReAct Agent 运行时 | `moss/agent/react_runtime.py` | 可选受控 ReAct 运行时：Reason -> Act -> Observe -> Final，最多一次工具调用；单元测试已覆盖，真实语音长链路待验收。 |
+| ReAct Agent 运行时 | `moss/agent/langgraph_react_runtime.py` | 可选 LangGraph prebuilt ReAct 工具调用选择运行时，真实执行仍走 MOSS executor；单元测试已覆盖，真实语音长链路待验收。 |
 | Agent 输入护栏 | `moss/agent/guardrails.py` | 输入侧敏感关键词阻断和高风险确认升级，轻量规则版。 |
 | LangChain Agent 链 | `moss/agent/chains.py` | 使用 LangChain 提示词、runnable、聊天模型适配器和 JSON 解析器组织规划/记忆抽取链。 |
-| LLM 规划器 | `moss/agent/llm_planner.py` | 通过 LangChain runnable 输出结构化 `PlanDecision`。 |
+| LLM 规划器 | `moss/agent/llm_planner.py` | 优先通过 provider 原生 tool-calling 选择工具，必要时通过 LangChain runnable 输出结构化 `PlanDecision`。 |
 | LLM 记忆抽取器 | `moss/agent/memory_extractor.py` | 通过 LangChain runnable 判断是否写入长期事实/偏好。 |
-| Agent 旧规划器 | `moss/agent/planner.py` | 旧关键词规则规划器，仅手动离线调试。 |
 | Agent 执行器 | `moss/agent/executor.py` | 通过 LangGraph `ToolNode` 执行 LangChain `BaseTool`，返回结构化 `ToolResult`，支持确认和超时。 |
-| Agent 控制器 | `moss/agent/controller.py` | 保持 `handle_turn()` 入口，内部可选择 LangGraph 或旧运行时。 |
+| Agent 控制器 | `moss/agent/controller.py` | 保持 `handle_turn()` 入口，内部可选择 `langgraph` 或 `react` 运行时。 |
 | 基础工具 | `moss/agent/tools/*.py` | system_status、note、reminder、camera_describe 可用；weather 支持 wttr_in/http_json，web_search 支持 brave/http_json，默认 disabled。 |
 | 工具确认流 | `moss/agent/controller.py` | note/reminder 等副作用工具默认 pending confirmation，用户确认后执行，取消或超时则失效。 |
 | 记忆系统 | `moss/memory/` | JSONL 存储、长期事实、偏好记忆、短期记忆、敏感信息过滤、覆盖和删除。 |

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,11 +25,17 @@ class EpsilonGreedyBandit:
         store: PolicyStore,
         epsilon: float = 0.1,
         min_count_before_explore: int = 2,
+        algorithm: str = "epsilon_greedy",
+        temperature: float = 0.2,
+        ucb_confidence: float = 1.4,
         rng: random.Random | None = None,
     ):
         self.store = store
         self.epsilon = epsilon
         self.min_count_before_explore = min_count_before_explore
+        self.algorithm = algorithm
+        self.temperature = max(temperature, 1e-6)
+        self.ucb_confidence = ucb_confidence
         self.rng = rng or random.Random()
 
     @classmethod
@@ -49,6 +56,9 @@ class EpsilonGreedyBandit:
             store=PolicyStore(policy_path, arms=arms, default_arm=default_arm),
             epsilon=float(bandit_cfg.get("epsilon", 0.1)),
             min_count_before_explore=int(bandit_cfg.get("min_count_before_explore", 2)),
+            algorithm=str(bandit_cfg.get("algorithm", "epsilon_greedy")),
+            temperature=float(bandit_cfg.get("temperature", 0.2)),
+            ucb_confidence=float(bandit_cfg.get("ucb_confidence", 1.4)),
         )
 
     def select(
@@ -60,7 +70,12 @@ class EpsilonGreedyBandit:
         state = self.store.load(context_key=context_key)
 
         if risk_level == "high":
-            return self._decision(self.store.default_arm, "high_risk_default", state, propensity=1.0)
+            return self._decision(
+                self.store.default_arm,
+                "high_risk_default",
+                state,
+                propensity=1.0,
+            )
 
         cold_arm = self._first_cold_arm(state)
         if allow_explore and cold_arm is not None:
@@ -68,6 +83,15 @@ class EpsilonGreedyBandit:
 
         if not allow_explore and not any(arm.count > 0 for arm in state.values()):
             return self._decision(self.store.default_arm, "cold_start_default", state, propensity=1.0)
+
+        if self.algorithm == "ucb1":
+            return self._select_ucb1(state, allow_explore=allow_explore)
+
+        if self.algorithm == "softmax":
+            return self._select_softmax(state, allow_explore=allow_explore)
+
+        if self.algorithm == "thompson":
+            return self._select_thompson(state, allow_explore=allow_explore)
 
         arm_count = max(len(state), 1)
         if allow_explore and self.rng.random() < self.epsilon:
@@ -100,18 +124,105 @@ class EpsilonGreedyBandit:
                 return arm.name
         return None
 
+    def _select_ucb1(
+        self,
+        state: Dict[str, PolicyArm],
+        allow_explore: bool,
+    ) -> BanditDecision:
+        if not allow_explore:
+            selected = max(state.values(), key=lambda arm: arm.value).name
+            return self._decision(
+                selected,
+                "best_value",
+                state,
+                propensity=1.0,
+                algorithm="ucb1",
+            )
+
+        total_count = max(sum(arm.count for arm in state.values()), 1)
+        scores = {
+            name: arm.value
+            + self.ucb_confidence * math.sqrt(math.log(total_count + 1) / max(arm.count, 1))
+            for name, arm in state.items()
+        }
+        selected = max(scores, key=scores.get)
+        return self._decision(
+            selected,
+            "ucb1",
+            state,
+            propensity=1.0,
+            algorithm="ucb1",
+        )
+
+    def _select_softmax(
+        self,
+        state: Dict[str, PolicyArm],
+        allow_explore: bool,
+    ) -> BanditDecision:
+        if not allow_explore:
+            selected = max(state.values(), key=lambda arm: arm.value).name
+            return self._decision(
+                selected,
+                "best_value",
+                state,
+                propensity=1.0,
+                algorithm="softmax",
+            )
+
+        probabilities = self._softmax_probabilities(
+            {name: arm.value for name, arm in state.items()}
+        )
+        selected = self._weighted_choice(probabilities)
+        return self._decision(
+            selected,
+            "softmax_sample",
+            state,
+            propensity=probabilities[selected],
+            algorithm="softmax",
+        )
+
+    def _select_thompson(
+        self,
+        state: Dict[str, PolicyArm],
+        allow_explore: bool,
+    ) -> BanditDecision:
+        if not allow_explore:
+            selected = max(state.values(), key=lambda arm: arm.value).name
+            return self._decision(
+                selected,
+                "best_value",
+                state,
+                propensity=1.0,
+                algorithm="thompson",
+            )
+
+        samples = {
+            name: self.rng.gauss(arm.value, 1.0 / math.sqrt(max(arm.count, 1)))
+            for name, arm in state.items()
+        }
+        selected = max(samples, key=samples.get)
+        return self._decision(
+            selected,
+            "thompson_sample",
+            state,
+            propensity=1.0,
+            algorithm="thompson",
+        )
+
     @staticmethod
     def _decision(
         arm: str,
         reason: str,
         state: Dict[str, PolicyArm],
         propensity: float,
+        algorithm: str = "epsilon_greedy",
     ) -> BanditDecision:
         return BanditDecision(
             arm=arm,
             reason=reason,
             values={name: policy_arm.value for name, policy_arm in state.items()},
             propensity=round(propensity, 6),
+            algorithm=algorithm,
         )
 
     def _epsilon_greedy_propensity(self, selected_arm: str, best_arm: str, arm_count: int) -> float:
@@ -119,6 +230,26 @@ class EpsilonGreedyBandit:
         if selected_arm == best_arm:
             return (1.0 - self.epsilon) + explore_probability
         return explore_probability
+
+    def _softmax_probabilities(self, values: Dict[str, float]) -> Dict[str, float]:
+        max_value = max(values.values()) if values else 0.0
+        exp_values = {
+            name: math.exp((value - max_value) / self.temperature)
+            for name, value in values.items()
+        }
+        total = sum(exp_values.values()) or 1.0
+        return {name: value / total for name, value in exp_values.items()}
+
+    def _weighted_choice(self, probabilities: Dict[str, float]) -> str:
+        threshold = self.rng.random()
+        cumulative = 0.0
+        last = next(iter(probabilities))
+        for name, probability in probabilities.items():
+            cumulative += probability
+            last = name
+            if threshold <= cumulative:
+                return name
+        return last
 
 
 def _policy_config(config: Dict[str, Any], policy_name: str) -> Dict[str, Any]:

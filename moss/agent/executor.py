@@ -170,15 +170,3 @@ def _parse_tool_message_content(content: Any) -> Dict[str, Any]:
             return {"value": content}
 
     return {"value": content}
-
-
-def result_to_context(result: ToolResult) -> Dict[str, Any]:
-    return {
-        "success": result.success,
-        "tool_name": result.tool_name,
-        "result": result.result,
-        "error_type": result.error_type,
-        "error_message": result.error_message,
-        "latency_ms": result.latency_ms,
-        "safe_to_retry": result.safe_to_retry,
-    }

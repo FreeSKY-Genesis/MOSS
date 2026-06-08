@@ -26,7 +26,7 @@ memory:
     write_on_tool_turn: false
 ```
 
-可选 `runtime: "react"` 会使用受控 ReAct 形态：Reason -> Act -> Observe -> Final，最多一次工具调用。旧的 `AgentPlanner` / `IntentClassifier` 仍保留在代码中，只用于显式配置 `provider: "rule"` 的离线调试和兼容测试；默认主链路不使用它们判断行为或工具。
+可选 `runtime: "react"` 会使用 LangGraph prebuilt ReAct agent 做工具调用选择，最多执行一个 MOSS 工具。旧关键词规则规划器已经移出主链路，不再作为配置 fallback。
 
 ## Agent 划分
 
@@ -35,7 +35,7 @@ memory:
 | Agent 节点 | 实现位置 | 职责 | 是否调用 LLM | 框架边界 |
 | --- | --- | --- | --- | --- |
 | Runtime Agent | `moss/agent/graph_runtime.py` | 使用 LangGraph 编排对话轮次状态和节点跳转 | 否 | LangGraph `StateGraph` |
-| ReAct Runtime Agent | `moss/agent/react_runtime.py` | 受控 Reason -> Act -> Observe -> Final 运行时 | 否 | MOSS 运行时 + LangChain tools |
+| ReAct Runtime Agent | `moss/agent/langgraph_react_runtime.py` | 使用 LangGraph prebuilt ReAct 读取工具 schema 并产出 tool call；真实执行仍走 MOSS executor | 是 | LangGraph prebuilt + LangChain tools |
 | Planner Agent | `moss/agent/llm_planner.py` + `moss/agent/chains.py` | 判断直接回答/澄清/工具/视觉，提取工具参数 | 是 | LangChain 提示词/runnable/解析链 |
 | Tool Execution Agent | `moss/agent/executor.py` | 通过 LangGraph `ToolNode` 执行 LangChain `BaseTool` 并转成 `ToolResult` | 否 | LangGraph + LangChain Core |
 | Response Agent | `moss/agent/graph_runtime.py` + `moss/llm/router.py` | 合并记忆、工具结果和用户输入生成最终回复 | 是 | 现有 LLMRouter |
@@ -80,7 +80,7 @@ flowchart TD
 1. `moss.main` 负责唤醒、录音、STT、TTS、播放和打断。
 2. `AgentController` 只暴露一个入口：`handle_turn()`。
 3. `AgentGraphRuntime` 用 LangGraph 运行 turn 状态图。
-4. `LLMPlanner` 调用 LLM 输出结构化 JSON：
+4. `LLMPlanner` 优先通过 provider 原生 tool-calling 让 LLM 选择工具；不需要工具时可回到结构化 JSON：
 
 ```json
 {
@@ -118,16 +118,4 @@ LLM 可以判断语义和工具参数，但不能绕过以下代码护栏：
 
 ## 与旧规则的关系
 
-旧规则类仍在仓库中：
-
-- `moss/agent/planner.py`
-- `moss/agent/intent.py`
-- `moss/vision/vision_trigger.py`
-
-它们当前不是默认 Agent 行为/工具判断路径。保留原因：
-
-- 离线无 LLM 时可手动切换 `planner.provider: "rule"` 做调试。
-- 兼容已有测试。
-- 视觉模块独立冒烟检查仍可单测关键词触发，但主 Agent 视觉调用由 LLM 规划器决定。
-
-如果后续确认不再需要离线规则调试，可以删除这些旧兼容文件和对应测试。
+Agent 行为/工具判断不再使用旧关键词规则，也不支持 `planner.provider: "rule"` fallback。`moss/agent/planner.py` 只保留 `PlanDecision` 数据结构。视觉模块的 `moss/vision/vision_trigger.py` 仍用于视觉子系统自检和轻量触发，不作为 Agent 工具规划入口。

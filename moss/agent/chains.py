@@ -50,6 +50,7 @@ class LLMChainConfig(BaseModel):
     llm: Any
     temperature: float = 0.0
     max_tokens: int = 512
+    policy_arm: str = "default"
 
 
 class ConfigurableChatModel(RunnableSerializable[Any, Any]):
@@ -84,6 +85,7 @@ class ConfigurableChatModel(RunnableSerializable[Any, Any]):
             llm=self.llm,
             temperature=kwargs.get("temperature", configured.get("temperature")),
             max_tokens=kwargs.get("max_tokens", configured.get("max_tokens")),
+            policy_arm=str(configured.get("policy_arm", "default")),
         ).invoke(input, config=config)
 
 
@@ -179,6 +181,7 @@ def build_plan_chain(
                 llm=llm,
                 temperature=temperature,
                 max_tokens=max_tokens,
+                policy_arm="planner",
             ).model_dump(exclude={"llm"})
         }
     )
@@ -213,6 +216,7 @@ def build_memory_extract_chain(
                 llm=llm,
                 temperature=temperature,
                 max_tokens=max_tokens,
+                policy_arm="memory_extractor",
             ).model_dump(exclude={"llm"})
         }
     )
@@ -227,7 +231,7 @@ def _normalize_plan_input(value: Any) -> Dict[str, Any]:
     history = data.get("history") or []
     return {
         "user_text": data.get("user_text", ""),
-        "history_json": _compact_history_json(history),
+        "history_json": compact_history_json(history),
         "memory_context": data.get("memory_context", ""),
         "style_instruction": data.get("style_instruction", ""),
     }
@@ -238,11 +242,11 @@ def _normalize_memory_input(value: Any) -> Dict[str, Any]:
     history = data.get("history") or []
     return {
         "user_text": data.get("user_text", ""),
-        "history_json": _compact_history_json(history),
+        "history_json": compact_history_json(history),
     }
 
 
-def _compact_history_json(history: List[Dict[str, str]], recent_limit: int = 6) -> str:
+def compact_history_json(history: List[Dict[str, str]], recent_limit: int = 6) -> str:
     if not history:
         return "[]"
 

@@ -7,7 +7,7 @@
 | 脚本 | 职责 | 当前状态 |
 | --- | --- | --- |
 | `run_dev.py` | 开发机主链路入口，调用 `moss.main.run_dev()` | 可用 |
-| `run_edge.py` | 板端入口 | 当前复用 run_dev，未形成真正板端模式 |
+| `run_edge.py` | 板端入口 | 已显式禁用，板端主链路暂不实现 |
 | `check_audio.py` | VAD 录音并回放 | 可用但需硬件验证 |
 | `check_tts.py` | TTS 合成/朗读检查 | 可用但需系统验证 |
 | `check_camera.py` | 摄像头抓帧、图片预处理、可选 VLM 检查 | 可用 |
@@ -50,6 +50,6 @@ python scripts/run_dev.py
 
 ## 近期任务
 
-1. 让 `run_edge.py` 支持板端配置。
+1. Mac 端稳定后再实现真正的板端入口。
 2. 给 `export_logs.py` 增加更多指标。
 3. 后续如需云端同步，再在 `sync_policy.py` 外接明确的上传/下载流程。

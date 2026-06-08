@@ -1,11 +1,6 @@
-from __future__ import annotations
+"""Deprecated module.
 
-from dataclasses import dataclass
-
-
-@dataclass(frozen=True)
-class ToolPolicy:
-    name: str = "stable"
-    allow_network_tools: bool = False
-    allow_vision: bool = True
-    require_confirmation_for_side_effects: bool = True
+Tool policy decisions now live in `moss.evolve.policy_manager` and are applied
+inside `AgentController._apply_tool_policy`. The previous standalone data class
+had no runtime callers and is intentionally disabled.
+"""

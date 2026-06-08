@@ -1,4 +1,5 @@
 import importlib.util
+import json
 
 import pytest
 
@@ -118,6 +119,35 @@ class UnknownToolLLM:
 
     def chat(self, user_text, history=None):
         return "不应调用普通回复。"
+
+
+class WeatherToolCallingLLM:
+    def chat_messages_response(
+        self,
+        messages,
+        temperature=None,
+        max_tokens=None,
+        policy_arm="default",
+        tools=None,
+        tool_choice=None,
+    ):
+        return {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "call_weather",
+                    "type": "function",
+                    "function": {
+                        "name": "weather",
+                        "arguments": json.dumps({"query": "北京天气"}, ensure_ascii=False),
+                    },
+                }
+            ],
+        }
+
+    def chat(self, user_text, history=None, policy_arm="default"):
+        return "天气查询完成。"
 
 
 def test_langgraph_uses_llm_planner_for_tool_call(tmp_path):
@@ -277,7 +307,7 @@ def test_langgraph_tool_minimal_reroutes_to_clarify_without_tool(tmp_path):
     controller = AgentController(
         project_root=tmp_path,
         config=_tool_minimal_config(),
-        llm=ToolPlanningLLM(),
+        llm=WeatherToolCallingLLM(),
     )
 
     result = controller.handle_turn("北京天气", session_id="s1", turn_id=1)
@@ -299,7 +329,7 @@ def _tool_minimal_config():
         "dev": {"runtime": {"max_turns": 2}},
         "agent": {
             "agent": {"runtime": "langgraph"},
-            "planner": {"provider": "rule"},
+            "planner": {"provider": "llm", "fallback": "none"},
             "memory": {"enabled": False},
             "style": {"response_length": "balanced", "proactive_level": "low"},
         },

@@ -40,37 +40,20 @@ class LLMMemoryExtractor:
     ) -> MemoryWriteDecision:
         memory_cfg = self.config.get("agent", {}).get("memory", {})
         extractor_cfg = memory_cfg.get("extractor", {})
-        provider = str(extractor_cfg.get("provider", "llm"))
         write_on_tool_turn = bool(extractor_cfg.get("write_on_tool_turn", False))
 
         if allow_tool_turn and not write_on_tool_turn:
             return MemoryWriteDecision(False, None, "", "skip_tool_turn")
 
-        if provider == "rule":
-            return rule_memory_extract(user_text)
-
-        try:
-            output = invoke_llm_chain(
-                self.chain,
-                {
-                    "user_text": user_text,
-                    "history": history or [],
-                },
-            )
-            data = output.model_dump() if hasattr(output, "model_dump") else dict(output)
-            return _normalize_memory_decision(data)
-        except Exception as exc:
-            if str(extractor_cfg.get("fallback", "rule")) == "rule":
-                fallback = rule_memory_extract(user_text)
-                if fallback.should_write:
-                    return MemoryWriteDecision(
-                        should_write=True,
-                        kind=fallback.kind,
-                        content=fallback.content,
-                        reason=f"llm_memory_failed:{type(exc).__name__}; fallback:{fallback.reason}",
-                    )
-                return fallback
-            raise
+        output = invoke_llm_chain(
+            self.chain,
+            {
+                "user_text": user_text,
+                "history": history or [],
+            },
+        )
+        data = output.model_dump() if hasattr(output, "model_dump") else dict(output)
+        return _normalize_memory_decision(data)
 
 
 def parse_memory_write_decision(text: str) -> MemoryWriteDecision:
@@ -95,24 +78,6 @@ def _normalize_memory_decision(data: dict[str, Any]) -> MemoryWriteDecision:
         content=content,
         reason=str(data.get("reason", "")).strip(),
     )
-
-
-def rule_memory_extract(user_text: str) -> MemoryWriteDecision:
-    stripped = user_text.strip()
-
-    fact_prefixes = ("记住", "请记住", "以后记得")
-    preference_prefixes = ("我喜欢", "我不喜欢", "以后回答", "以后你")
-
-    for prefix in fact_prefixes:
-        if stripped.startswith(prefix):
-            content = stripped[len(prefix):].strip(" ：:，,。")
-            if content:
-                return MemoryWriteDecision(True, "fact", content, "rule_fact_prefix")
-
-    if any(stripped.startswith(prefix) for prefix in preference_prefixes):
-        return MemoryWriteDecision(True, "preference", stripped, "rule_preference_prefix")
-
-    return MemoryWriteDecision(False, None, "", "rule_no_memory")
 
 
 def _loads_json_object(text: str) -> dict[str, Any]:

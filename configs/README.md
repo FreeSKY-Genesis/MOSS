@@ -67,7 +67,7 @@
 
 | 字段 | 说明 | 默认 |
 | --- | --- | --- |
-| `enabled` | 是否启用当前 session 摘要。 | `false` |
+| `enabled` | 是否启用当前 session 摘要。 | `true` |
 | `provider` | 摘要提供方；当前只支持 `llm`。 | `llm` |
 | `trigger_turns` | 当前原文消息达到多少轮后触发摘要。 | `12` |
 | `trigger_chars` | 当前原文消息字符数超过多少后触发摘要。 | `6000` |
@@ -135,9 +135,11 @@ tools:
 | `clarify` | 不确定时是否追问 | `planner` |
 | `proactive` | 主动性等级，当前主要记录和学习 | `low` |
 
-每个策略都有 `enabled`、`contextual`、`policy_path`、`epsilon`、`min_count_before_explore`、`default_arm` 和 `arms`。`explore_policy_order` 控制单轮允许哪个策略探索；高风险任务不会探索。
+每个策略都有 `enabled`、`contextual`、`policy_path`、`algorithm`、`epsilon`、`temperature`、`ucb_confidence`、`min_count_before_explore`、`default_arm` 和 `arms`。`algorithm` 支持 `epsilon_greedy`、`ucb1`、`softmax`、`thompson`。`explore_policy_order` 控制单轮允许哪个策略探索；高风险任务不会探索。
 
 `models.yaml` 的 `model_policies` 定义 `model` 策略的模型档位。未配置字段继承当前 `llm.provider` 对应的 provider 配置。
+
+`models.yaml` 的 `task_models` 定义 Agent 子任务模型 profile：`planner`、`memory_extractor`、`summarizer` 和 `responder`。未配置 provider 时继承当前 provider，可通过 `model_policy` 复用 `fast`、`strong` 等模型档位。
 
 对话轮次日志会记录每个策略决策的 `algorithm` 和 `propensity`。这是参考工业上下文 Bandit 的做法，便于后续做离线回放评估。
 

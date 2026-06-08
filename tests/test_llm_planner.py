@@ -37,6 +37,32 @@ class EchoTool(Tool):
         return kwargs
 
 
+class ToolCallingLLM:
+    def chat_messages_response(
+        self,
+        messages,
+        temperature=None,
+        max_tokens=None,
+        policy_arm="default",
+        tools=None,
+        tool_choice=None,
+    ):
+        return {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "call_echo",
+                    "type": "function",
+                    "function": {
+                        "name": "echo",
+                        "arguments": "{\"text\":\"hi\"}",
+                    },
+                }
+            ],
+        }
+
+
 def test_parse_plan_decision_accepts_json_object():
     decision = parse_plan_decision(
         json.dumps(
@@ -104,6 +130,21 @@ def test_llm_planner_uses_structured_llm_decision():
     assert planner.chain.input_schema.__name__ == "PlanChainInput"
 
 
+def test_llm_planner_uses_native_tool_calling_when_available():
+    planner = LLMPlanner(
+        llm=ToolCallingLLM(),
+        registry=ToolRegistry([EchoTool()]),
+        config={"agent": {"planner": {"provider": "llm", "temperature": 0.0, "max_tokens": 256}}},
+    )
+
+    decision = planner.plan("echo hi")
+
+    assert decision.decision_type == "tool_call"
+    assert decision.tool_name == "echo"
+    assert decision.tool_args == {"text": "hi"}
+    assert decision.reason == "tool_calling_planner:echo"
+
+
 def test_llm_planner_keeps_rolling_summary_when_compacting_history():
     llm = FakeLLM(
         json.dumps(
@@ -141,18 +182,18 @@ def test_llm_planner_keeps_rolling_summary_when_compacting_history():
     assert "消息 9" in human_content
 
 
-def test_llm_planner_falls_back_to_rule_planner_on_invalid_json():
+def test_llm_planner_treats_non_json_non_tool_response_as_direct_answer():
     planner = LLMPlanner(
         llm=FakeLLM("not json"),
         registry=ToolRegistry([EchoTool()]),
-        config={"agent": {"planner": {"provider": "hybrid", "fallback": "rule"}}},
+        config={"agent": {"planner": {"provider": "llm", "fallback": "none"}}},
     )
 
     decision = planner.plan("记一下 明天买电池")
 
-    assert decision.decision_type == "tool_call"
-    assert decision.tool_name == "note"
-    assert decision.reason.startswith("llm_planner_failed:")
+    assert decision.decision_type == "direct_answer"
+    assert decision.tool_name is None
+    assert decision.reason == "tool_calling_planner:no_tool_call"
 
 
 def test_llm_planner_rejects_unknown_tool_without_fallback():
@@ -177,7 +218,7 @@ def test_llm_planner_rejects_unknown_tool_without_fallback():
         planner.plan("call missing")
 
 
-def test_llm_planner_rejects_unknown_tool_even_in_hybrid_mode():
+def test_llm_planner_rejects_unknown_tool_from_json_response():
     planner = LLMPlanner(
         llm=FakeLLM(
             json.dumps(
@@ -192,7 +233,7 @@ def test_llm_planner_rejects_unknown_tool_even_in_hybrid_mode():
             )
         ),
         registry=ToolRegistry([EchoTool()]),
-        config={"agent": {"planner": {"provider": "hybrid", "fallback": "rule"}}},
+        config={"agent": {"planner": {"provider": "llm", "fallback": "none"}}},
     )
 
     with pytest.raises(PlannerSafetyError, match="未注册工具"):

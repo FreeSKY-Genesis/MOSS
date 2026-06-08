@@ -1,6 +1,6 @@
 llm:
   # 可选：qwen / openai / chatgpt / local / ollama / llama_cpp / chat_completions
-  provider: "qwen"
+  provider: "openai"
 
 qwen:
   base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
@@ -115,3 +115,21 @@ model_policies:
     model: "llama3.2:3b"
     max_tokens: 512
     temperature: 0.2
+
+# Agent 子任务模型 profile。未配置 provider 时继承 llm/provider；
+# model_policy 可复用上面的 fast/strong/local 档位。
+task_models:
+  planner:
+    model_policy: "strong"
+    temperature: 0.0
+    max_tokens: 512
+  memory_extractor:
+    model_policy: "fast"
+    temperature: 0.0
+    max_tokens: 256
+  summarizer:
+    model_policy: "fast"
+    temperature: 0.0
+    max_tokens: 512
+  responder:
+    model_policy: "default"

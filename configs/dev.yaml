@@ -22,7 +22,7 @@ runtime:
   # 当前 session 的滚动摘要。开启后会在上下文超过阈值时，用 LLM 把早期对话
   # 合并进 summary，只保留最近若干轮原文；summary 不写入长期记忆。
   summary:
-    enabled: false
+    enabled: true
     provider: "llm"
     trigger_turns: 12
     trigger_chars: 6000

@@ -40,7 +40,6 @@ openai:
 当前已覆盖的入口：
 
 - `scripts/run_dev.py`
-- `scripts/run_edge.py`
 - `moss.app`
 - `scripts/check_audio.py`
 - `scripts/check_tts.py`

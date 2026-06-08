@@ -106,7 +106,6 @@ MOSS 后续开发应采用小步验收路线。每个阶段只解决一个主要
 
 - `moss/agent/planner.py`
 - `moss/agent/executor.py`
-- `moss/agent/intent.py`
 - `moss/agent/tool_policy.py`
 - `moss/agent/style_policy.py`
 - `moss/agent/response_builder.py`

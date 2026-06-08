@@ -17,9 +17,9 @@ def make_controller(tmp_path):
         config={
             "dev": {"runtime": {"max_turns": 2}},
             "agent": {
-                "agent": {"runtime": "legacy"},
+                "agent": {"runtime": "langgraph"},
                 "memory": {"enabled": False},
-                "planner": {"provider": "rule"},
+                "planner": {"provider": "llm", "fallback": "none"},
                 "style": {"response_length": "balanced", "proactive_level": "low"},
             },
             "vision": {"vision": {"enabled": True}},

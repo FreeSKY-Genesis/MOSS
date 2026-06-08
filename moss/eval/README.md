@@ -30,4 +30,4 @@ python3 scripts/eval_agent.py
 
 - `data/exports/eval/agent_eval_summary.json`
 
-当前脚本使用规则规划器和 fake LLM，不依赖真实 API key。
+当前脚本使用 fake LLM 模拟结构化回复和 tool call，不依赖真实 API key。

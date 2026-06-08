@@ -1,3 +1,5 @@
+import json
+
 from moss.agent.controller import AgentController
 from moss.utils.jsonx import load_jsonl
 
@@ -11,6 +13,37 @@ class FakeLLM:
 
     def chat_messages(self, messages, temperature=None, max_tokens=None):
         return "not json"
+
+
+class ToolCallLLM(FakeLLM):
+    def __init__(self, tool_name, args):
+        super().__init__()
+        self.tool_name = tool_name
+        self.args = args
+
+    def chat_messages_response(
+        self,
+        messages,
+        temperature=None,
+        max_tokens=None,
+        policy_arm="default",
+        tools=None,
+        tool_choice=None,
+    ):
+        return {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": f"call_{self.tool_name}",
+                    "type": "function",
+                    "function": {
+                        "name": self.tool_name,
+                        "arguments": json.dumps(self.args, ensure_ascii=False),
+                    },
+                }
+            ],
+        }
 
 
 class PolicyAwareFakeLLM(FakeLLM):
@@ -44,14 +77,10 @@ def test_agent_controller_respects_disabled_vision(tmp_path):
         project_root=tmp_path,
         config={
             "dev": {"runtime": {"max_turns": 2}},
-            "agent": {
-                "agent": {"runtime": "legacy"},
-                "memory": {"enabled": False},
-                "planner": {"provider": "hybrid"},
-            },
+            "agent": {"agent": {"runtime": "langgraph"}, "memory": {"enabled": False}},
             "vision": {"vision": {"enabled": False}},
         },
-        llm=FakeLLM(),
+        llm=ToolCallLLM("camera_describe", {"prompt": "帮我看看这个"}),
     )
 
     result = controller.handle_turn("帮我看看这个")
@@ -77,7 +106,7 @@ def test_agent_controller_summarizes_short_memory_after_threshold(tmp_path):
                 }
             },
             "agent": {
-                "agent": {"runtime": "legacy"},
+                "agent": {"runtime": "langgraph"},
                 "memory": {"enabled": False},
                 "planner": {"provider": "llm", "fallback": "none"},
             },
@@ -105,7 +134,7 @@ def test_agent_controller_writes_turn_reward_and_policy(tmp_path):
         config={
             "dev": {"runtime": {"max_turns": 2}},
             "agent": {
-                "agent": {"runtime": "legacy"},
+                "agent": {"runtime": "langgraph"},
                 "planner": {"provider": "hybrid"},
                 "memory": {"enabled": False},
                 "style": {"response_length": "balanced", "proactive_level": "low"},
@@ -179,7 +208,7 @@ def test_agent_controller_writes_turn_reward_and_policy(tmp_path):
     assert (tmp_path / "data/memory/policies/style_bandit.json").exists()
     assert (tmp_path / "data/memory/policies/memory_bandit.json").exists()
     assert (tmp_path / "data/memory/policies/model_bandit.json").exists()
-    assert llm.policy_arms == ["default"]
+    assert llm.policy_arms == ["responder"]
     turns = load_jsonl(tmp_path / "data/logs/events/turns.jsonl")
     assert turns[0]["session_id"] == "s1"
     assert turns[0]["style_arm"] == "brief"
@@ -206,13 +235,13 @@ class UnknownToolLLM:
         return "不应调用普通回复。"
 
 
-def test_agent_controller_legacy_converts_planner_error_to_clarify(tmp_path):
+def test_agent_controller_converts_planner_error_to_clarify(tmp_path):
     controller = AgentController(
         project_root=tmp_path,
         config={
             "dev": {"runtime": {"max_turns": 2}},
             "agent": {
-                "agent": {"runtime": "legacy"},
+                "agent": {"runtime": "langgraph"},
                 "planner": {"provider": "llm", "fallback": "none"},
                 "memory": {"enabled": False},
             },
@@ -228,7 +257,7 @@ def test_agent_controller_legacy_converts_planner_error_to_clarify(tmp_path):
     assert result.reply == "我需要再确认一下你的需求。"
 
 
-class LegacyConfirmLLM:
+class ConfirmLLM:
     def __init__(self):
         self.replies = []
 
@@ -251,13 +280,13 @@ class LegacyConfirmLLM:
 
 
 def test_agent_controller_pending_confirmation_executes_after_confirm(tmp_path):
-    llm = LegacyConfirmLLM()
+    llm = ConfirmLLM()
     controller = AgentController(
         project_root=tmp_path,
         config={
             "dev": {"runtime": {"max_turns": 2}},
             "agent": {
-                "agent": {"runtime": "legacy"},
+                "agent": {"runtime": "langgraph"},
                 "planner": {"provider": "llm", "fallback": "none"},
                 "memory": {"enabled": False},
                 "tools": {"note": {"path": "data/memory/notes.jsonl"}},
@@ -288,14 +317,14 @@ def test_agent_controller_pending_confirmation_can_cancel(tmp_path):
         config={
             "dev": {"runtime": {"max_turns": 2}},
             "agent": {
-                "agent": {"runtime": "legacy"},
+                "agent": {"runtime": "langgraph"},
                 "planner": {"provider": "llm", "fallback": "none"},
                 "memory": {"enabled": False},
                 "tools": {"note": {"path": "data/memory/notes.jsonl"}},
             },
             "vision": {"vision": {"enabled": False}},
         },
-        llm=LegacyConfirmLLM(),
+        llm=ConfirmLLM(),
     )
 
     controller.handle_turn("帮我记一下明天买电池", session_id="s1", turn_id=1)
@@ -309,8 +338,8 @@ def test_agent_controller_pending_confirmation_can_cancel(tmp_path):
 def test_agent_controller_tool_minimal_reroutes_to_clarify_without_tool(tmp_path):
     controller = AgentController(
         project_root=tmp_path,
-        config=_tool_minimal_config(runtime="legacy"),
-        llm=FakeLLM(),
+        config=_tool_minimal_config(runtime="langgraph"),
+        llm=ToolCallLLM("weather", {"query": "北京天气"}),
     )
 
     result = controller.handle_turn("北京天气", session_id="s1", turn_id=1)
@@ -328,7 +357,7 @@ def test_agent_controller_tool_minimal_reroutes_to_clarify_without_tool(tmp_path
 
 
 def test_pending_confirmation_wait_turn_does_not_update_reward_or_policy(tmp_path):
-    llm = LegacyConfirmLLM()
+    llm = ConfirmLLM()
     controller = AgentController(
         project_root=tmp_path,
         config=_confirmation_reward_config(),
@@ -360,7 +389,7 @@ def _tool_minimal_config(runtime: str):
         "dev": {"runtime": {"max_turns": 2}},
         "agent": {
             "agent": {"runtime": runtime},
-            "planner": {"provider": "rule"},
+            "planner": {"provider": "llm", "fallback": "none"},
             "memory": {"enabled": False},
             "style": {"response_length": "balanced", "proactive_level": "low"},
         },
@@ -396,7 +425,7 @@ def _tool_minimal_config(runtime: str):
 
 
 def _confirmation_reward_config():
-    config = _tool_minimal_config(runtime="legacy")
+    config = _tool_minimal_config(runtime="langgraph")
     config["agent"]["planner"] = {"provider": "llm", "fallback": "none"}
     config["agent"]["tools"] = {"note": {"path": "data/memory/notes.jsonl"}}
     config["rewards"]["rewards"] = {

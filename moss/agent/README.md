@@ -1,8 +1,8 @@
 # agent 智能体编排模块
 
-`moss/agent/` 负责语义规划、工具执行、策略选择、记忆接入和回复构建。当前已从纯关键词规则升级为 LangChain/LangGraph 优先的 Agent 编排：`AgentController` 仍是主链路入口，内部可通过 `configs/agent.yaml` 选择 `langgraph`、`react` 或 `legacy` 运行时。
+`moss/agent/` 负责语义规划、工具执行、策略选择、记忆接入和回复构建。当前已从纯关键词规则升级为 LangChain/LangGraph 优先的 Agent 编排：`AgentController` 仍是主链路入口，内部可通过 `configs/agent.yaml` 选择 `langgraph` 或 `react` 运行时。
 
-默认配置使用 `planner.provider: llm` 且 `fallback: none`：行为、工具和视觉调用判断由 LLM 输出结构化 `PlanDecision`。旧规则规划器只在手动配置 `provider: "rule"` 时用于离线调试。安全边界仍由代码强约束，不交给 LLM。
+默认配置使用 `planner.provider: llm` 且 `fallback: none`：行为、工具和视觉调用判断由 LLM 输出结构化 `PlanDecision`。旧关键词规则规划器已经移出主链路。安全边界仍由代码强约束，不交给 LLM。
 
 ## 目标职责
 
@@ -21,16 +21,16 @@
 | --- | --- | --- |
 | `controller.py` | Agent 总控入口，保持 `handle_turn()` 公共接口 | 可用 |
 | `graph_runtime.py` | LangGraph 状态图，编排记忆、规划、工具、LLM、日志和奖励 | 已实现，单元和冒烟检查已跑通，长语音链路待验收 |
-| `react_runtime.py` | 受控 ReAct 运行时，执行 Reason -> Act -> Observe -> Final | 可用，长语音链路待验收 |
+| `langgraph_react_runtime.py` | 基于 LangGraph prebuilt ReAct agent 的工具调用选择，执行仍走 MOSS 确认/日志边界 | 可用，长语音链路待验收 |
+| `react_runtime.py` | 旧 ReAct 兼容入口 | 已禁用，勿再引用 |
 | `graph_state.py` | LangGraph 对话轮次状态结构 | 可用 |
 | `chains.py` | LangChain 提示词 / runnable / JSON 解析链 | 可用 |
 | `llm_planner.py` | 基于 LangChain runnable 的 LLM 结构化规划器，输出 `PlanDecision` | 可用 |
 | `memory_extractor.py` | 基于 LangChain runnable 的结构化记忆写入判断 | 可用 |
-| `langchain_tools.py` | 返回 LangChain `BaseTool` 工具列表的兼容入口 | 可用 |
-| `planner.py` | 旧规则规划器，仅手动离线调试使用 | 兼容保留 |
+| `langchain_tools.py` | 旧 LangChain 工具包装入口 | 已禁用，使用 `ToolRegistry.as_langchain_tools()` |
+| `planner.py` | `PlanDecision` 决策数据结构 | 可用 |
 | `executor.py` | 基于 LangGraph `ToolNode` 的工具执行统一入口，保留结构化错误和超时处理 | 可用 |
-| `intent.py` | 旧规则意图识别 | 兼容保留 |
-| `tool_policy.py` | 工具策略结构 | 简单实现 |
+| `tool_policy.py` | 旧工具策略数据壳 | 已禁用，实际策略在 `evolve.policy_manager` |
 | `style_policy.py` | 回复长度、主动性策略 | 简单实现 |
 | `response_builder.py` | 组合工具上下文和澄清回复 | 可用 |
 | `tools/` | 工具集合 | 第一批工具可用 |
@@ -51,7 +51,7 @@ START
   -> END
 ```
 
-LLM 负责语义判断、工具参数提取和记忆写入判断，例如是否需要搜索、记录、提醒、视觉描述，以及是否应保存长期事实或偏好。规划器和记忆抽取使用 LangChain `ChatPromptTemplate`、`Runnable` 和 `JsonOutputParser`；工具类继承 LangChain `BaseTool`，执行时进入 LangGraph `ToolNode`。代码负责确定性护栏，例如工具是否存在、视觉是否启用、是否需要确认、日志和奖励写入。
+LLM 负责语义判断、工具参数提取和记忆写入判断，例如是否需要搜索、记录、提醒、视觉描述，以及是否应保存长期事实或偏好。规划器和记忆抽取使用 LangChain `ChatPromptTemplate`、`Runnable` 和 `JsonOutputParser`；`react` runtime 使用 LangGraph prebuilt ReAct agent 读取工具 schema 并产出 tool call。工具类继承 LangChain `BaseTool`，真实执行仍进入 MOSS `ToolExecutor` / LangGraph `ToolNode`，代码负责确定性护栏，例如工具是否存在、视觉是否启用、是否需要确认、日志和奖励写入。
 
 ## 配置项
 
@@ -59,13 +59,13 @@ LLM 负责语义判断、工具参数提取和记忆写入判断，例如是否�
 agent:
   enabled: true
   mode: "planner"
-  runtime: "langgraph"   # legacy / langgraph
+  runtime: "langgraph"   # langgraph / react
 
 react:
-  max_tool_steps: 1       # 当前受控 ReAct 最多一次工具调用
+  max_tool_steps: 1       # ReAct 工具调用选择最多执行一个 MOSS 工具
 
 planner:
-  provider: "llm"        # 默认 LLM 判断；离线调试可改 rule
+  provider: "llm"
   fallback: "none"
   temperature: 0.0
   max_tokens: 512
@@ -73,7 +73,7 @@ planner:
 memory:
   enabled: true
   extractor:
-    provider: "llm"       # llm / rule
+    provider: "llm"
     fallback: "none"
     temperature: 0.0
     max_tokens: 256
@@ -105,7 +105,7 @@ Agent 不应该直接操作麦克风、摄像头、音箱。它应该调用 audi
 4. 用户回复“确认”后，Controller 用同一个 `PlanDecision` 和 `confirmed=True` 执行工具。
 5. 用户回复“取消”或超过 `agent.confirmation_ttl_seconds` 后，待确认操作失效。
 
-这个确认流适用于 `legacy`、`langgraph` 和 `react` 三种运行时。确认等待轮只写日志，不写 reward、不更新 RL policy；确认后的真实执行轮才参与奖励和策略更新。当前 pending 状态只在进程内存中保存，重启后不会恢复。
+这个确认流适用于 `langgraph` 和 `react` 两种运行时。确认等待轮只写日志，不写 reward、不更新 RL policy；确认后的真实执行轮才参与奖励和策略更新。当前 pending 状态只在进程内存中保存，重启后不会恢复。
 
 ## 工具策略和超时
 

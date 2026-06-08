@@ -42,7 +42,11 @@ python -m pip install -r requirements.txt
 python scripts/check_audio.py
 python scripts/check_tts.py
 python scripts/check_camera.py
-python scripts/run_edge.py
+板端主链路入口暂不实现。当前请先在 Mac 端使用：
+
+```bash
+python scripts/run_dev.py
+```
 ```
 
 ## 自检项目
@@ -52,7 +56,7 @@ python scripts/run_edge.py
 | 音频录制和播放 | `scripts/check_audio.py` | 已有脚本，需板端验证。 |
 | TTS | `scripts/check_tts.py` | 已有脚本，需板端验证。 |
 | 摄像头 | `scripts/check_camera.py` | 已实现，需在 Orange Pi 上把 camera backend 配成 opencv 后验收。 |
-| 主链路 | `scripts/run_edge.py` | 当前复用 run_dev，真正 edge 模式未实现。 |
+| 主链路 | `scripts/run_edge.py` | 已显式禁用，真正 edge 模式未实现。 |
 
 ## systemd 目标
 

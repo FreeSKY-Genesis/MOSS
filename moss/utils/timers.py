@@ -1,8 +1,5 @@
-import time
-from contextlib import contextmanager
+"""Deprecated module.
 
-
-@contextmanager
-def timer():
-    start = time.time()
-    yield lambda: time.time() - start
+No runtime caller uses this generic timer context manager. Current latency
+measurement is local to the components that log it.
+"""

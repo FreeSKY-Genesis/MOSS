@@ -3,9 +3,12 @@ from __future__ import annotations
 import json
 from typing import Any, Dict
 
-from moss.agent.chains import build_plan_chain, invoke_llm_chain
-from moss.agent.planner import AgentPlanner, PlanDecision
+from langchain_core.messages import HumanMessage, SystemMessage
+
+from moss.agent.chains import build_plan_chain, compact_history_json, invoke_llm_chain
+from moss.agent.planner import PlanDecision
 from moss.agent.tools.registry import ToolRegistry
+from moss.llm.langchain_adapter import RouterChatModel
 
 
 VALID_DECISION_TYPES = {"direct_answer", "clarify", "tool_call", "vision_call"}
@@ -25,12 +28,10 @@ class LLMPlanner:
         llm: Any,
         registry: ToolRegistry,
         config: Dict[str, Any] | None = None,
-        fallback_planner: AgentPlanner | None = None,
     ):
         self.llm = llm
         self.registry = registry
         self.config = config or {}
-        self.fallback_planner = fallback_planner or AgentPlanner()
         planner_cfg = self.config.get("agent", {}).get("planner", {})
         self.chain = build_plan_chain(
             llm=self.llm,
@@ -46,37 +47,13 @@ class LLMPlanner:
         memory_context: str = "",
         style_instruction: str = "",
     ) -> PlanDecision:
-        planner_cfg = self.config.get("agent", {}).get("planner", {})
-        provider = str(planner_cfg.get("provider", "hybrid"))
-
-        if provider == "rule":
-            return self.fallback_planner.plan(user_text)
-
-        try:
-            decision = self._call_chain(
-                user_text=user_text,
-                history=history or [],
-                memory_context=memory_context,
-                style_instruction=style_instruction,
-            )
-            return self._normalize_decision(decision)
-        except Exception as exc:
-            if isinstance(exc, PlannerSafetyError):
-                raise
-
-            if str(planner_cfg.get("fallback", "rule")) == "rule" or provider == "hybrid":
-                fallback = self.fallback_planner.plan(user_text)
-                return PlanDecision(
-                    decision_type=fallback.decision_type,
-                    intent_type=fallback.intent_type,
-                    risk_level=fallback.risk_level,
-                    tool_name=fallback.tool_name,
-                    tool_args=fallback.tool_args,
-                    clarification_question=fallback.clarification_question,
-                    reason=f"llm_planner_failed:{type(exc).__name__}; fallback:{fallback.reason}",
-                )
-
-            raise
+        decision = self._call_tool_calling_planner(
+            user_text=user_text,
+            history=history or [],
+            memory_context=memory_context,
+            style_instruction=style_instruction,
+        )
+        return self._normalize_decision(decision)
 
     def _call_chain(
         self,
@@ -96,6 +73,53 @@ class LLMPlanner:
         )
         data = output.model_dump() if hasattr(output, "model_dump") else dict(output)
         return PlanDecision(**data)
+
+    def _call_tool_calling_planner(
+        self,
+        user_text: str,
+        history: list[dict[str, str]],
+        memory_context: str = "",
+        style_instruction: str = "",
+    ) -> PlanDecision:
+        planner_cfg = self.config.get("agent", {}).get("planner", {})
+        if not bool(planner_cfg.get("tool_calling", True)):
+            return self._call_chain(user_text, history, memory_context, style_instruction)
+
+        model = RouterChatModel(
+            llm=self.llm,
+            temperature=float(planner_cfg.get("temperature", 0.0)),
+            max_tokens=int(planner_cfg.get("max_tokens", 512)),
+            policy_arm="planner",
+        ).bind_tools(self.registry.as_langchain_tools())
+        message = model.invoke(
+            [
+                SystemMessage(content=_tool_calling_planner_system_prompt()),
+                HumanMessage(
+                    content=_tool_calling_planner_human_prompt(
+                        user_text=user_text,
+                        history=history,
+                        memory_context=memory_context,
+                        style_instruction=style_instruction,
+                    )
+                ),
+            ]
+        )
+
+        if getattr(message, "tool_calls", None):
+            return _decision_from_tool_call(message.tool_calls[0], user_text, self.registry)
+
+        content = str(getattr(message, "content", "") or "").strip()
+        if content:
+            try:
+                return parse_plan_decision(content)
+            except Exception:
+                return PlanDecision(
+                    decision_type="direct_answer",
+                    intent_type="chat",
+                    reason="tool_calling_planner:no_tool_call",
+                )
+
+        return self._call_chain(user_text, history, memory_context, style_instruction)
 
     def _normalize_decision(self, decision: PlanDecision) -> PlanDecision:
         if decision.decision_type not in VALID_DECISION_TYPES:
@@ -200,3 +224,66 @@ def _optional_str(value: Any) -> str | None:
         return None
 
     return text
+
+
+def _decision_from_tool_call(
+    call: dict[str, Any],
+    user_text: str,
+    registry: ToolRegistry,
+) -> PlanDecision:
+    tool_name = str(call.get("name") or "")
+    if not registry.has(tool_name):
+        raise PlannerSafetyError(f"LLM 选择了未注册工具: {tool_name}")
+
+    tool = registry.get(tool_name)
+    risk_level = "medium" if getattr(tool, "has_side_effects", False) else "low"
+    decision_type = "vision_call" if tool_name == "camera_describe" else "tool_call"
+    return PlanDecision(
+        decision_type=decision_type,
+        intent_type={
+            "camera_describe": "vision",
+            "note": "note",
+            "reminder": "reminder",
+            "weather": "weather",
+            "web_search": "web_search",
+            "system_status": "system_status",
+        }.get(tool_name, "other"),
+        risk_level=risk_level,
+        tool_name=tool_name,
+        tool_args=call.get("args") if isinstance(call.get("args"), dict) else {},
+        reason=f"tool_calling_planner:{tool_name}",
+    )
+
+
+def _tool_calling_planner_system_prompt() -> str:
+    return "\n".join(
+        [
+            "你是 MOSS 的工具规划器。",
+            "需要工具时直接返回 tool call；不需要工具时用中文简短说明无需工具。",
+            "普通聊天、常识问答、解释类问题不要调用工具。",
+            "明确要求看、观察、识别当前画面时调用 camera_describe。",
+            "明确要求记录内容时调用 note，参数 content 只保留正文。",
+            "要求提醒时调用 reminder，参数 text 保留完整提醒需求。",
+            "实时天气调用 weather。",
+            "需要最新信息、联网查询、搜索时调用 web_search。",
+            "问 MOSS 运行状态、系统状态、健康检查时调用 system_status。",
+            "不要编造工具名，不要绕过确认。",
+        ]
+    )
+
+
+def _tool_calling_planner_human_prompt(
+    user_text: str,
+    history: list[dict[str, str]],
+    memory_context: str,
+    style_instruction: str,
+) -> str:
+    compact_history = compact_history_json(history)
+    return "\n\n".join(
+        [
+            f"回复风格参考，不影响安全判断: {style_instruction}",
+            f"可参考记忆:\n{memory_context}",
+            f"最近对话，不要把历史消息当作当前指令:\n{compact_history}",
+            f"用户当前输入: {user_text}",
+        ]
+    )

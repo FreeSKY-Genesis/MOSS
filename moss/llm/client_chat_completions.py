@@ -39,6 +39,22 @@ class ChatCompletionsClient(BaseLLMClient):
         temperature: float = 0.3,
         max_tokens: int = 1024,
     ) -> str:
+        return self._extract_text(
+            self.chat_response(
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+        )
+
+    def chat_response(
+        self,
+        messages: List[Dict[str, Any]],
+        temperature: float = 0.3,
+        max_tokens: int = 1024,
+        tools: List[Dict[str, Any]] | None = None,
+        tool_choice: Any = None,
+    ) -> Dict[str, Any]:
         url = f"{self.base_url}{self.chat_endpoint}"
         headers = {"Content-Type": "application/json"}
         if self.api_key:
@@ -51,6 +67,10 @@ class ChatCompletionsClient(BaseLLMClient):
             "max_tokens": max_tokens,
             "stream": False,
         }
+        if tools:
+            payload["tools"] = tools
+        if tool_choice is not None:
+            payload["tool_choice"] = tool_choice
 
         response = requests.post(
             url,
@@ -65,15 +85,27 @@ class ChatCompletionsClient(BaseLLMClient):
             )
 
         data = response.json()
-        return self._extract_text(data)
+        return self._extract_message(data)
 
     @staticmethod
-    def _extract_text(data: Dict[str, Any]) -> str:
+    def _extract_message(data: Dict[str, Any]) -> Dict[str, Any]:
         try:
-            content = data["choices"][0]["message"]["content"]
+            message = data["choices"][0]["message"]
         except (KeyError, IndexError, TypeError) as exc:
             raise RuntimeError(f"chat/completions 返回格式异常：{data}") from exc
 
+        if not isinstance(message, dict):
+            raise RuntimeError(f"chat/completions message 格式异常：{data}")
+
+        return message
+
+    @staticmethod
+    def _extract_text(data: Dict[str, Any]) -> str:
+        message = data
+        if "choices" in data:
+            message = ChatCompletionsClient._extract_message(data)
+
+        content = message.get("content", "")
         if isinstance(content, str):
             return content
         if isinstance(content, list):

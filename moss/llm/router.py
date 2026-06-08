@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from typing import Any, Dict, List
 from typing import Optional
 
@@ -63,12 +65,31 @@ class LLMRouter:
 
     def chat_messages(
         self,
-        messages: List[Dict[str, str]],
+        messages: List[Dict[str, Any]],
         temperature: Optional[float] = None,
         max_tokens: Optional[int] = None,
+        policy_arm: str = "default",
     ) -> str:
-        llm_cfg = self._llm_config_for_policy("default")
-        return self._get_client().chat(
+        message = self.chat_messages_response(
+            messages=messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            policy_arm=policy_arm,
+        )
+        content = message.get("content", "")
+        return content if isinstance(content, str) else str(content)
+
+    def chat_messages_response(
+        self,
+        messages: List[Dict[str, Any]],
+        temperature: Optional[float] = None,
+        max_tokens: Optional[int] = None,
+        policy_arm: str = "default",
+        tools: List[Dict[str, Any]] | None = None,
+        tool_choice: Any = None,
+    ) -> Dict[str, Any]:
+        llm_cfg = self._llm_config_for_policy(policy_arm)
+        return self._get_client(policy_arm=policy_arm).chat_response(
             messages=messages,
             temperature=float(llm_cfg.get("temperature", self.temperature))
             if temperature is None
@@ -76,6 +97,8 @@ class LLMRouter:
             max_tokens=int(llm_cfg.get("max_tokens", self.max_tokens))
             if max_tokens is None
             else max_tokens,
+            tools=tools,
+            tool_choice=tool_choice,
         )
 
     def _get_client(self, policy_arm: str = "default") -> BaseLLMClient:
@@ -135,7 +158,19 @@ class LLMRouter:
 
     def _llm_config_for_policy(self, policy_arm: str) -> Dict[str, Any]:
         llm_cfg = self._normalize_llm_config(self.models_config.get("llm", {}))
+        profile_cfg = self.models_config.get("task_models", {}).get(policy_arm, {})
         policy_cfg = self.models_config.get("model_policies", {}).get(policy_arm, {})
+        if isinstance(profile_cfg, dict):
+            if "model_policy" in profile_cfg:
+                inherited = self.models_config.get("model_policies", {}).get(
+                    str(profile_cfg.get("model_policy")),
+                    {},
+                )
+                if isinstance(inherited, dict):
+                    llm_cfg.update(inherited)
+            if "provider" in profile_cfg:
+                llm_cfg = self._normalize_llm_config(profile_cfg)
+            llm_cfg.update(profile_cfg)
         if isinstance(policy_cfg, dict):
             if "provider" in policy_cfg:
                 llm_cfg = self._normalize_llm_config(policy_cfg)

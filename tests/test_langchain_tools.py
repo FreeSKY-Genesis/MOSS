@@ -1,4 +1,3 @@
-from moss.agent.langchain_tools import to_langchain_tools
 from moss.agent.tools.base import Tool
 from moss.agent.tools.registry import ToolRegistry
 
@@ -19,8 +18,8 @@ class EchoTool(Tool):
         return kwargs
 
 
-def test_langchain_tool_registry_returns_basetool():
-    tools = to_langchain_tools(ToolRegistry([EchoTool()]))
+def test_tool_registry_returns_langchain_basetools():
+    tools = ToolRegistry([EchoTool()]).as_langchain_tools()
 
     result = tools[0].invoke({"text": "hi", "count": 2})
 
@@ -28,8 +27,8 @@ def test_langchain_tool_registry_returns_basetool():
     assert tools[0].get_name() == "echo"
 
 
-def test_langchain_tool_validates_required_arguments():
-    tools = to_langchain_tools(ToolRegistry([EchoTool()]))
+def test_tool_registry_tools_validate_required_arguments():
+    tools = ToolRegistry([EchoTool()]).as_langchain_tools()
 
     try:
         tools[0].invoke({"count": 2})

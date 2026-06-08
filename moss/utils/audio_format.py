@@ -1,6 +1,5 @@
-from pathlib import Path
-from typing import Union
+"""Deprecated module.
 
-
-def as_path(path: Union[str, Path]) -> Path:
-    return Path(path)
+Audio paths are normalized directly at their call sites. This placeholder helper
+had no callers and is intentionally disabled.
+"""

@@ -1,6 +1,6 @@
 # evolve 自我进化模块
 
-`moss/evolve/` 负责 Mac 端可运行的轻量策略优化：奖励计算、策略表持久化、上下文 epsilon-greedy Bandit、显式反馈识别、DPO 偏好对导出和训练后流程清单导出。它不在本地训练大模型。
+`moss/evolve/` 负责 Mac/服务器端可运行的轻量策略优化：奖励计算、策略表持久化、上下文 Bandit、显式反馈识别、DPO 偏好对导出和训练后流程清单导出。它不在主链路内训练大模型。
 
 ## 当前实现
 
@@ -10,7 +10,7 @@
 | `reward_engine.py` | 根据对话轮次、工具、延迟和记忆使用计算奖励 | 可用 |
 | `feedback.py` | 从用户文本识别 positive/negative/too_long/need_detail 显式反馈 | 可用 |
 | `policy_store.py` | 本地 JSON 策略表持久化 | 可用 |
-| `bandit.py` | 支持上下文 key 的 epsilon-greedy Bandit | 可用 |
+| `bandit.py` | 支持上下文 key 的 Bandit：epsilon-greedy、UCB1、softmax、Thompson sampling | 可用 |
 | `policy_manager.py` | 多策略选择、单轮探索约束和统一更新 | 可用 |
 | `preference_builder.py` | 从日志构建 DPO chosen/rejected 偏好对 | 可用 |
 | `post_training.py` | 根据端侧模型登记表和偏好对导出训练后流程清单 | 可用，不执行训练 |
@@ -60,11 +60,11 @@ vision|medium|vision|history_many
 
 `propensity` 是工业上下文 Bandit 常用字段，用于后续 IPS/DR 等离线评估；当前 MOSS 只记录字段，还没有实现离线评估脚本。
 
-## DPO/PPO 边界
+## 离线 RL / 后训练边界
 
 - DPO：当前只导出偏好对，后续应在云端或离线训练环境中人工复核后训练。
 - SFT/LoRA/QLoRA：当前只通过 `scripts/export_post_training.py` 导出流程清单，描述基础模型产物、偏好对数量和输出策略；训练任务不在 MOSS 主链路执行。
-- PPO：当前不实现。它需要大量 rollout、奖励模型、训练算力和防奖励投机机制，不适合 Mac 端主语音链路，也不适合未来 Orange Pi 端实时运行。
+- PPO/GRPO/RLOO 等模型级 RL：可放到 GPU 服务器离线或准在线训练。主链路负责记录 trajectory、reward、feedback 和偏好对；训练后的 planner/memory/responder 模型再通过 `models.yaml` 的 `task_models` 接回。
 
 ## 数据位置
 

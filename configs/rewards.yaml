@@ -23,7 +23,11 @@ rewards:
 bandit:
   enabled: true
   policy_path: "data/memory/policies/style_bandit.json"
+  # 可选：epsilon_greedy / ucb1 / softmax / thompson
+  algorithm: "epsilon_greedy"
   epsilon: 0.1
+  temperature: 0.2
+  ucb_confidence: 1.4
   min_count_before_explore: 2
   default_arm: "balanced"
   arms:
@@ -47,7 +51,10 @@ policies:
     enabled: true
     contextual: true
     policy_path: "data/memory/policies/style_bandit.json"
+    algorithm: "epsilon_greedy"
     epsilon: 0.1
+    temperature: 0.2
+    ucb_confidence: 1.4
     min_count_before_explore: 2
     default_arm: "balanced"
     arms:
@@ -59,7 +66,10 @@ policies:
     enabled: true
     contextual: true
     policy_path: "data/memory/policies/memory_bandit.json"
+    algorithm: "ucb1"
     epsilon: 0.05
+    temperature: 0.2
+    ucb_confidence: 1.4
     min_count_before_explore: 2
     default_arm: "use_all"
     arms:
@@ -72,7 +82,10 @@ policies:
     enabled: true
     contextual: true
     policy_path: "data/memory/policies/vision_bandit.json"
+    algorithm: "epsilon_greedy"
     epsilon: 0.05
+    temperature: 0.2
+    ucb_confidence: 1.4
     min_count_before_explore: 2
     default_arm: "planner_only"
     arms:
@@ -85,7 +98,10 @@ policies:
     enabled: true
     contextual: true
     policy_path: "data/memory/policies/model_bandit.json"
+    algorithm: "softmax"
     epsilon: 0.03
+    temperature: 0.3
+    ucb_confidence: 1.4
     min_count_before_explore: 2
     default_arm: "default"
     arms:
@@ -97,7 +113,10 @@ policies:
     enabled: true
     contextual: true
     policy_path: "data/memory/policies/tool_bandit.json"
+    algorithm: "thompson"
     epsilon: 0.03
+    temperature: 0.2
+    ucb_confidence: 1.4
     min_count_before_explore: 2
     default_arm: "planner"
     arms:
@@ -111,7 +130,10 @@ policies:
     enabled: true
     contextual: true
     policy_path: "data/memory/policies/clarify_bandit.json"
+    algorithm: "epsilon_greedy"
     epsilon: 0.03
+    temperature: 0.2
+    ucb_confidence: 1.4
     min_count_before_explore: 2
     default_arm: "planner"
     arms:
@@ -123,7 +145,10 @@ policies:
     enabled: true
     contextual: true
     policy_path: "data/memory/policies/proactive_bandit.json"
+    algorithm: "softmax"
     epsilon: 0.03
+    temperature: 0.3
+    ucb_confidence: 1.4
     min_count_before_explore: 2
     default_arm: "low"
     arms:

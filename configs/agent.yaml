@@ -2,7 +2,7 @@ agent:
   enabled: true
   # simple_chat = 旧链路直接 LLM；planner = 启用 Agent。
   mode: "planner"
-  # legacy = 旧的本地顺序编排；langgraph = 使用 LangGraph 状态图编排；react = 受控 ReAct 运行时。
+  # langgraph = 使用 LangGraph 状态图编排；react = 使用 LangGraph prebuilt ReAct 做工具调用选择。
   runtime: "langgraph"
   # note/reminder 等有副作用工具会先进入待确认状态；超时后必须重新提出请求。
   confirmation_ttl_seconds: 120
@@ -33,8 +33,7 @@ guardrails:
     - "执行命令"
 
 planner:
-  # llm = 使用大模型做结构化规划。默认不回退旧关键词规则。
-  # 如需离线调试旧规则，可手动改为 provider: "rule"。
+  # llm = 使用大模型做结构化规划，不再回退关键词规则。
   provider: "llm"
   fallback: "none"
   temperature: 0.0
@@ -49,7 +48,7 @@ style:
 memory:
   enabled: true
   extractor:
-    # llm = 使用大模型判断是否写入长期记忆；默认不回退旧前缀规则。
+    # llm = 使用大模型判断是否写入长期记忆，不再回退前缀规则。
     provider: "llm"
     fallback: "none"
     temperature: 0.0

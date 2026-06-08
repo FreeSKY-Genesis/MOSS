@@ -23,12 +23,18 @@ def test_provider_touching_scripts_load_env_file_before_config():
 def test_main_entry_scripts_pass_env_path_to_run_dev():
     scripts = [
         ROOT / "scripts" / "run_dev.py",
-        ROOT / "scripts" / "run_edge.py",
     ]
 
     for script in scripts:
         source = script.read_text(encoding="utf-8")
         assert 'env_path=ROOT / ".env"' in source
+
+
+def test_edge_entry_is_explicitly_disabled():
+    source = (ROOT / "scripts" / "run_edge.py").read_text(encoding="utf-8")
+
+    assert "edge 入口暂不实现" in source
+    assert "run_dev(" not in source
 
 
 def test_package_app_passes_env_path_to_run_dev():

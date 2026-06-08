@@ -9,7 +9,7 @@
 | `context.py` | 保存最近多轮对话，控制上下文长度 | 可用 |
 | `session.py` | 生成 session_id、turn_id、created_at | 可用 |
 | `fsm.py` | 定义 MOSSState 和简单状态机 | 待验证 |
-| `exceptions.py` | 项目异常类型 | 简单实现 |
+| `exceptions.py` | 旧异常类型预留 | 已禁用，当前无运行时引用 |
 
 ## 当前职责边界
 

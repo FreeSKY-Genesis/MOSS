@@ -7,7 +7,7 @@
 已实现：
 
 - RL 策略动作接入真实 Agent 运行路径，不只写日志。
-- `legacy`、`langgraph`、`react` 三种运行时都支持副作用工具 pending confirmation。
+- `langgraph`、`react` 两种运行时都支持副作用工具 pending confirmation。
 - `ToolExecutor` 支持确认拦截、结构化错误和非副作用工具主线程等待超时。
 - `weather` / `web_search` 已有可配置 provider，默认不请求网络。
 - JSONL 记忆支持覆盖和删除，并保留敏感信息过滤。

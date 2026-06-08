@@ -9,10 +9,10 @@ from moss.agent.executor import ToolExecutor
 from moss.agent.graph_runtime import AgentGraphRuntime
 from moss.agent.graph_state import AgentGraphState
 from moss.agent.guardrails import InputGuardrails
+from moss.agent.langgraph_react_runtime import LangGraphReActRuntime
 from moss.agent.llm_planner import LLMPlanner
 from moss.agent.memory_extractor import LLMMemoryExtractor
-from moss.agent.planner import AgentPlanner, PlanDecision
-from moss.agent.react_runtime import AgentReActRuntime
+from moss.agent.planner import PlanDecision
 from moss.agent.response_builder import ResponseBuilder
 from moss.agent.style_policy import StylePolicy
 from moss.agent.tools.base import ToolResult
@@ -23,7 +23,6 @@ from moss.agent.tools.reminder import ReminderTool
 from moss.agent.tools.system_status import SystemStatusTool
 from moss.agent.tools.weather import WeatherTool
 from moss.agent.tools.web_search import WebSearchTool
-from moss.evolve.bandit import EpsilonGreedyBandit
 from moss.evolve.feedback import classify_explicit_feedback
 from moss.evolve.policy_manager import PolicyTurnDecisions, RLPolicyManager
 from moss.evolve.reward_engine import RewardEngine, RewardInput, RewardResult
@@ -91,8 +90,6 @@ class AgentController:
             else None
         )
 
-        self.rule_planner = AgentPlanner()
-        self.planner = self.rule_planner
         self.response_builder = ResponseBuilder()
         self.guardrails = InputGuardrails(config)
         self.style_policy = StylePolicy(**config.get("agent", {}).get("style", {}))
@@ -100,8 +97,6 @@ class AgentController:
         self.logger = EventLogger(project_root=self.project_root, config=config)
         self.reward_enabled = bool(config.get("rewards", {}).get("rewards", {}).get("enabled", False))
         self.reward_engine = RewardEngine.from_config(config)
-        self.bandit_enabled = bool(config.get("rewards", {}).get("bandit", {}).get("enabled", False))
-        self.bandit = EpsilonGreedyBandit.from_config(self.project_root, config)
         self.policy_manager = RLPolicyManager(self.project_root, config)
 
         memory_cfg = config.get("agent", {}).get("memory", {})
@@ -124,11 +119,12 @@ class AgentController:
             llm=self.llm,
             registry=self.registry,
             config=config,
-            fallback_planner=self.rule_planner,
         )
         self.runtime = str(config.get("agent", {}).get("agent", {}).get("runtime", "langgraph"))
+        if self.runtime not in {"langgraph", "react"}:
+            self.runtime = "langgraph"
         self.graph_runtime = AgentGraphRuntime(self) if self.runtime == "langgraph" else None
-        self.react_runtime = AgentReActRuntime(self) if self.runtime == "react" else None
+        self.react_runtime = LangGraphReActRuntime(self) if self.runtime == "react" else None
 
     def handle_turn(
         self,
@@ -147,15 +143,7 @@ class AgentController:
         if pending_result is not None:
             return pending_result
 
-        if self.graph_runtime is not None or self.react_runtime is not None:
-            return self._handle_turn_runtime(
-                user_text=user_text,
-                history=active_history,
-                session_id=session_id,
-                turn_id=turn_id,
-            )
-
-        return self._handle_turn_legacy(
+        return self._handle_turn_runtime(
             user_text=user_text,
             history=active_history,
             session_id=session_id,
@@ -188,179 +176,6 @@ class AgentController:
             reward_result=result_state.get("reward_result"),
             style_arm=result_state.get("style_arm", self.style_policy.response_length),
             policy_decisions=result_state.get("policy_decisions"),
-        )
-
-    def _handle_turn_legacy(
-        self,
-        user_text: str,
-        history: List[Dict[str, str]] | None = None,
-        session_id: str = "local",
-        turn_id: int = 0,
-    ) -> AgentTurnResult:
-        start = time.monotonic()
-        active_history = history or self.short_memory.history_messages()
-        try:
-            decision = self._plan_turn(user_text=user_text, history=active_history)
-        except Exception as exc:
-            decision = PlanDecision(
-                decision_type="clarify",
-                intent_type="unknown",
-                clarification_question="我需要再确认一下你的需求。",
-                reason=f"planner_error:{type(exc).__name__}",
-            )
-        policy_decisions = self._select_policies(
-            decision=decision,
-            history=active_history,
-        )
-        self._apply_policy_decisions(policy_decisions)
-        decision = self._apply_vision_policy(decision, policy_decisions)
-        decision = self._apply_clarify_policy(decision, policy_decisions)
-        style_arm = policy_decisions.arm("style", self.style_policy.response_length)
-
-        if decision.decision_type == "vision_call" and not self._vision_enabled():
-            reply = "视觉功能当前未启用，无法打开摄像头。"
-            self._record_turn(user_text, reply)
-            reward_result = self._finalize_turn(
-                session_id=session_id,
-                turn_id=turn_id,
-                user_text=user_text,
-                reply=reply,
-                decision=decision,
-                tool_result=None,
-                memory_context="",
-                style_arm=style_arm,
-                policy_decisions=policy_decisions,
-                start=start,
-                error_type="vision_disabled",
-            )
-            return AgentTurnResult(
-                reply=reply,
-                decision=decision,
-                reward_result=reward_result,
-                style_arm=style_arm,
-                policy_decisions=policy_decisions,
-            )
-
-        if decision.decision_type == "clarify":
-            reply = self.response_builder.build_clarification(decision)
-            self._record_turn(user_text, reply)
-            reward_result = self._finalize_turn(
-                session_id=session_id,
-                turn_id=turn_id,
-                user_text=user_text,
-                reply=reply,
-                decision=decision,
-                tool_result=None,
-                memory_context="",
-                style_arm=style_arm,
-                policy_decisions=policy_decisions,
-                start=start,
-            )
-            return AgentTurnResult(
-                reply=reply,
-                decision=decision,
-                reward_result=reward_result,
-                style_arm=style_arm,
-                policy_decisions=policy_decisions,
-            )
-
-        tool_result: ToolResult | None = None
-        if decision.needs_tool:
-            original_tool_decision = decision
-            decision = self._apply_tool_policy(decision, policy_decisions)
-            if decision.decision_type == "clarify":
-                memory_context = self._build_memory_context(
-                    user_text,
-                    policy_decisions=policy_decisions,
-                )
-                self._remember_pending_tool_policy_confirmation(
-                    session_id=session_id,
-                    decision=original_tool_decision,
-                    policy_decisions=policy_decisions,
-                    style_arm=style_arm,
-                    memory_context=memory_context,
-                )
-                reply = self.response_builder.build_clarification(decision)
-                self._record_turn(user_text, reply)
-                reward_result = self._finalize_turn(
-                    session_id=session_id,
-                    turn_id=turn_id,
-                    user_text=user_text,
-                    reply=reply,
-                    decision=decision,
-                    tool_result=None,
-                    memory_context="",
-                    style_arm=style_arm,
-                    policy_decisions=policy_decisions,
-                    start=start,
-                    error_type="awaiting_confirmation",
-                    update_policy=False,
-                )
-                return AgentTurnResult(
-                    reply=reply,
-                    decision=decision,
-                    memory_context=memory_context,
-                    reward_result=reward_result,
-                    style_arm=style_arm,
-                    policy_decisions=policy_decisions,
-                )
-
-            if decision.needs_tool:
-                tool_result = self.executor.execute(decision, confirmed=False)
-                self._log_tool(session_id=session_id, turn_id=turn_id, tool_result=tool_result)
-
-        memory_context = self._build_memory_context(user_text, policy_decisions=policy_decisions)
-        self._remember_pending_confirmation_if_needed(
-            session_id=session_id,
-            decision=decision,
-            tool_result=tool_result,
-            policy_decisions=policy_decisions,
-            style_arm=style_arm,
-            memory_context=memory_context,
-        )
-        llm_user_text = self._build_llm_user_text(
-            user_text=user_text,
-            memory_context=memory_context,
-            decision=decision,
-            tool_result=tool_result,
-        )
-
-        if tool_result is not None and tool_result.error_type == "confirmation_required":
-            reply = self.response_builder.build_confirmation_request(decision)
-        else:
-            reply = self._chat_with_policy(
-                user_text=llm_user_text,
-                history=active_history,
-                model_arm=policy_decisions.arm("model", "default"),
-            )
-
-        self._maybe_write_memory(
-            user_text,
-            history=active_history,
-            tool_result=tool_result,
-        )
-        self._record_turn(user_text, reply)
-        reward_result = self._finalize_turn(
-            session_id=session_id,
-            turn_id=turn_id,
-            user_text=user_text,
-            reply=reply,
-            decision=decision,
-            tool_result=tool_result,
-            memory_context=memory_context,
-            style_arm=style_arm,
-            policy_decisions=policy_decisions,
-            start=start,
-        )
-
-        return AgentTurnResult(
-            reply=reply,
-            decision=decision,
-            tool_result=tool_result,
-            memory_context=memory_context,
-            reward_result=reward_result,
-            style_arm=style_arm,
-            policy_decisions=policy_decisions,
         )
 
     def _handle_pending_confirmation(
@@ -594,7 +409,7 @@ class AgentController:
             return self.llm.chat(
                 user_text=user_text,
                 history=history,
-                policy_arm=model_arm,
+                policy_arm="responder" if model_arm == "default" else model_arm,
             )
         except TypeError as exc:
             if "policy_arm" not in str(exc):
@@ -669,26 +484,7 @@ class AgentController:
                 history_len=len(history or []),
             )
 
-        style_arm = self._select_style_arm(decision)
-        decisions = PolicyTurnDecisions()
-        if self.bandit_enabled:
-            from moss.evolve.policy_manager import PolicyDecision
-
-            decisions.decisions["style"] = PolicyDecision(
-                policy_name="style",
-                arm=style_arm,
-                reason="legacy_style_bandit",
-                values={},
-                context_key="global",
-                explored=False,
-            )
-        return decisions
-
-    def _select_style_arm(self, decision: PlanDecision) -> str:
-        if not self.bandit_enabled:
-            return self.style_policy.response_length
-
-        return self.bandit.select(risk_level=decision.risk_level).arm
+        return PolicyTurnDecisions()
 
     def _apply_policy_decisions(self, decisions: PolicyTurnDecisions) -> None:
         style_arm = decisions.arm("style", self.style_policy.response_length)
@@ -825,18 +621,12 @@ class AgentController:
                 reason=f"guardrail:{guardrail.reason}",
             )
 
-        planner_cfg = self.config.get("agent", {}).get("planner", {})
-        provider = str(planner_cfg.get("provider", "hybrid"))
-
-        if provider == "rule":
-            decision = self.rule_planner.plan(user_text)
-        else:
-            decision = self.llm_planner.plan(
-                user_text=user_text,
-                history=history or [],
-                memory_context=memory_context,
-                style_instruction=style_instruction,
-            )
+        decision = self.llm_planner.plan(
+            user_text=user_text,
+            history=history or [],
+            memory_context=memory_context,
+            style_instruction=style_instruction,
+        )
 
         if guardrail.action == "require_confirmation" and decision.risk_level == "low":
             return PlanDecision(
@@ -934,8 +724,6 @@ class AgentController:
 
         if self.policy_manager.enabled and policy_decisions is not None:
             self.policy_manager.update(policy_decisions, reward_result.total)
-        elif self.bandit_enabled:
-            self.bandit.update(style_arm, reward_result.total)
 
         return reward_result
 

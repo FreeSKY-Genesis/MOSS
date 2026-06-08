@@ -1,5 +1,8 @@
 import json
 
+import pytest
+from langchain_core.exceptions import OutputParserException
+
 from moss.agent.memory_extractor import LLMMemoryExtractor, parse_memory_write_decision
 
 
@@ -89,23 +92,14 @@ def test_llm_memory_extractor_uses_structured_decision():
     assert extractor.chain.input_schema.__name__ == "MemoryExtractChainInput"
 
 
-def test_llm_memory_extractor_falls_back_to_rule():
+def test_llm_memory_extractor_invalid_output_fails_without_rule_fallback():
     extractor = LLMMemoryExtractor(
         llm=FakeLLM("not json"),
-        config={
-            "agent": {
-                "memory": {
-                    "extractor": {"provider": "llm", "fallback": "rule"}
-                }
-            }
-        },
+        config={"agent": {"memory": {"extractor": {"provider": "llm", "fallback": "none"}}}},
     )
 
-    decision = extractor.extract("请记住 我的设备是 Orange Pi")
-
-    assert decision.should_write is True
-    assert decision.kind == "fact"
-    assert decision.content == "我的设备是 Orange Pi"
+    with pytest.raises(OutputParserException):
+        extractor.extract("请记住 我的设备是 Orange Pi")
 
 
 def test_memory_extractor_skips_tool_turn_by_default():

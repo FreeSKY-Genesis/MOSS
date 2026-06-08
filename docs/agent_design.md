@@ -1,6 +1,6 @@
 # Agent 系统设计
 
-Agent 系统负责让 MOSS 从“普通语音聊天”升级为“能判断、能调用工具、能追问、能按用户偏好回复”的个人助理。当前 Agent 层已从纯关键词规则升级为 LangChain/LangGraph 优先编排：`AgentController` 保持主链路入口，默认使用 `langgraph` 运行时；行为、工具和视觉调用判断由 LangChain runnable 结构化规划器完成。
+Agent 系统负责让 MOSS 从“普通语音聊天”升级为“能判断、能调用工具、能追问、能按用户偏好回复”的个人助理。当前 Agent 层已从纯关键词规则升级为 LangChain/LangGraph 优先编排：`AgentController` 保持主链路入口，默认使用 `langgraph` 运行时；行为、工具和视觉调用优先通过 provider 原生 tool-calling 判断，必要时再用 LangChain runnable 结构化规划器完成。
 
 也提供可选 `react` 运行时。它参考 ReAct 的 Reason -> Act -> Observe -> Final 形态，但保持受控：最多一次工具调用，工具仍走 `ToolExecutor`、确认护栏、日志、奖励和 RL 策略，不允许开放式无限工具循环。
 
@@ -17,7 +17,6 @@ Agent 系统负责让 MOSS 从“普通语音聊天”升级为“能判断、�
 - `moss/agent/langchain_tools.py`
 - `moss/agent/planner.py`
 - `moss/agent/executor.py`
-- `moss/agent/intent.py`
 - `moss/agent/tool_policy.py`
 - `moss/agent/style_policy.py`
 - `moss/agent/response_builder.py`
@@ -134,7 +133,7 @@ LLM 可以决定语义类别、是否追问、工具名和工具参数。以下�
 }
 ```
 
-旧前缀规则仅在手动配置 `memory.extractor.provider: "rule"` 时用于离线调试。默认记忆写入判断由 LLM 完成。敏感信息仍由记忆结构规则拒绝，不能让 LLM 绕过。
+记忆写入判断由 LLM 完成，不再回退旧前缀规则。敏感信息仍由记忆结构规则拒绝，不能让 LLM 绕过。
 
 工具调用回合默认不触发长期记忆写入，避免把“记一下买电池”这类一次性任务误写成长期事实。需要在工具回合也允许记忆抽取时，可以开启 `memory.extractor.write_on_tool_turn`。
 
@@ -196,16 +195,15 @@ Agent 后续要和自我进化模块对接，因此策略不要散落在 prompt 
 - 主动性策略：low、medium、high。
 
 当前这些策略已接入 `RLPolicyManager` 和上下文 Bandit。每轮只允许一个策略做探索，其它策略使用默认或当前最优动作，并把选择写入对话轮次日志。高风险任务不探索。
-当前接入点是实际主链路行为：风格和主动性会进入 LLM 提示词，记忆策略控制长期事实/偏好读取，视觉策略可追问或跳过摄像头，模型策略选择 `LLMRouter` 档位，工具策略控制确认和最小工具调用，澄清策略控制是否额外追问。`tool_minimal` 把外部或感知工具改写为澄清后，`legacy`、`langgraph`、`react` 三种运行时都会重新路由，本轮不执行工具；用户确认后继续执行原工具。
+当前接入点是实际主链路行为：风格和主动性会进入 LLM 提示词，记忆策略控制长期事实/偏好读取，视觉策略可追问或跳过摄像头，模型策略选择 `LLMRouter` 档位，工具策略控制确认和最小工具调用，澄清策略控制是否额外追问。`tool_minimal` 把外部或感知工具改写为澄清后，`langgraph`、`react` 两种运行时都会重新路由，本轮不执行工具；用户确认后继续执行原工具。
 
 ## LangGraph 和 LangChain 边界
 
 - LangGraph 负责对话轮次内部状态图编排。
 - `langchain-core` 用于工具协议、提示词、runnable、chat model adapter 和 JSON 解析器。
 - LangGraph `ToolNode` 负责工具调用；MOSS 仍负责确认护栏、日志、奖励、记忆和最终回复构建。
-- `react` 运行时复用现有规划器/工具/finalize 边界，只改变对话轮次内部组织方式，不绕过安全和日志。
+- `react` 运行时使用 LangGraph prebuilt ReAct 做工具调用选择，但真实工具执行、确认、日志和奖励仍走 MOSS 边界。
 - `moss/main.py`、audio、vision、memory、logging、evolve 仍是 MOSS 自己的边界模块。
-- 旧规则 `AgentPlanner` 保留为显式离线调试路径，不是默认行为/工具判断路径。
 
 ## 工业框架参考
 

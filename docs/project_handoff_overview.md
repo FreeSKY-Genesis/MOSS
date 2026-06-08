@@ -350,7 +350,7 @@ AgentController 负责把普通聊天升级为“可规划、可调用工具、�
 | `weather` | 未配置真实服务提供方 | 当前返回 `not_configured`。 |
 | `web_search` | 未配置真实服务提供方 | 当前返回 `not_configured`。 |
 
-规划器当前默认使用 LLM 输出结构化决策；旧规则规划器只在手动配置 `planner.provider: "rule"` 时用于离线调试：
+规划器当前优先使用 LLM tool-calling / 结构化决策，不再回退旧关键词规划器。离线评测通过 fake LLM 模拟 tool call：
 
 ```text
 vision 关键词 -> camera_describe

@@ -11,7 +11,7 @@ from moss.llm.langchain_adapter import RouterChatModel
 
 
 DEFAULT_SESSION_SUMMARY_CONFIG = {
-    "enabled": False,
+    "enabled": True,
     "provider": "llm",
     "trigger_turns": 12,
     "trigger_chars": 6000,
@@ -81,6 +81,7 @@ def build_session_summary_chain(
             llm=llm,
             temperature=temperature,
             max_tokens=max_tokens,
+            policy_arm="summarizer",
         )
         | StrOutputParser()
     )

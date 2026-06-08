@@ -1,3 +1,5 @@
+import json
+
 from moss.agent.controller import AgentController
 from moss.utils.jsonx import load_jsonl
 
@@ -49,6 +51,32 @@ class ReActDirectLLM:
         return "你好。"
 
 
+class ReActWeatherLLM(ReActDirectLLM):
+    def chat_messages_response(
+        self,
+        messages,
+        temperature=None,
+        max_tokens=None,
+        policy_arm="default",
+        tools=None,
+        tool_choice=None,
+    ):
+        return {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "call_weather",
+                    "type": "function",
+                    "function": {
+                        "name": "weather",
+                        "arguments": json.dumps({"query": "北京天气"}, ensure_ascii=False),
+                    },
+                }
+            ],
+        }
+
+
 def test_react_runtime_executes_tool_and_writes_logs(tmp_path):
     llm = ReActToolLLM()
     controller = AgentController(
@@ -92,7 +120,7 @@ def test_react_runtime_direct_answer_uses_react_trace(tmp_path):
 
 
 def test_react_tool_minimal_reroutes_to_clarify_without_tool(tmp_path):
-    llm = ReActToolLLM()
+    llm = ReActWeatherLLM()
     controller = AgentController(
         project_root=tmp_path,
         config=_tool_minimal_config(),
@@ -147,7 +175,6 @@ def _config(runtime: str):
 
 def _tool_minimal_config():
     config = _config(runtime="react")
-    config["agent"]["planner"] = {"provider": "rule"}
     config["rewards"] = {
         "rewards": {"enabled": False},
         "bandit": {"enabled": False},
