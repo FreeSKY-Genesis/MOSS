@@ -1,22 +1,25 @@
 llm:
   # 可选：qwen / openai / chatgpt / local / ollama / llama_cpp / chat_completions
   provider: "qwen"
-  # Qwen 默认使用 qwen-plus；使用 OpenAI provider 时可改为 "gpt-5.5"。
-  model: "qwen-plus"
-  temperature: 0.3
-  max_tokens: 1024
-  timeout_sec: 60
 
 qwen:
   base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"
   api_key_env: "DASHSCOPE_API_KEY"
   chat_endpoint: "/chat/completions"
+  model: "qwen-plus"
+  temperature: 0.3
+  max_tokens: 1024
+  timeout_sec: 60
 
 deepseek:
   enabled: false
   base_url: "https://api.deepseek.com"
   api_key_env: "DEEPSEEK_API_KEY"
   chat_endpoint: "/chat/completions"
+  model: "deepseek-chat"
+  temperature: 0.3
+  max_tokens: 1024
+  timeout_sec: 60
 
 openai:
   # OpenAI Responses API。当前走用户提供的 OpenAI-compatible 代理；密钥只放 .env：OPENAI_API_KEY=...
@@ -24,6 +27,9 @@ openai:
   api_key_env: "OPENAI_API_KEY"
   responses_endpoint: "/responses"
   model: "gpt-5.5"
+  temperature: 0.3
+  max_tokens: 1024
+  timeout_sec: 60
   # 传给 Responses API 的推理强度；代理侧需支持该枚举。
   reasoning_effort: "xhigh"
   # 低延迟优先：减少输出长度。
@@ -40,6 +46,8 @@ local:
   api_key_env: ""
   chat_endpoint: "/v1/chat/completions"
   model: "llama3.2:3b"
+  temperature: 0.2
+  max_tokens: 512
   timeout_sec: 60
 
 ollama:
@@ -47,6 +55,8 @@ ollama:
   api_key_env: ""
   chat_endpoint: "/v1/chat/completions"
   model: "llama3.2:3b"
+  temperature: 0.2
+  max_tokens: 512
   timeout_sec: 60
 
 llama_cpp:
@@ -54,6 +64,8 @@ llama_cpp:
   api_key_env: ""
   chat_endpoint: "/v1/chat/completions"
   model: "local-gguf"
+  temperature: 0.2
+  max_tokens: 512
   timeout_sec: 60
 
 edge_models:
@@ -89,7 +101,7 @@ post_training:
   export_dir: "data/exports/post_training"
   preference_pairs_path: "data/exports/preference_pairs/dpo_pairs.json"
 
-# RL 模型选择策略使用的轻量 profile。未配置的字段继承 llm 默认配置。
+# RL 模型选择策略使用的轻量 profile。未配置字段继承当前 provider 配置。
 model_policies:
   default: {}
   fast:

@@ -282,6 +282,8 @@ scripts
 ```yaml
 llm:
   provider: "qwen"
+
+qwen:
   model: "qwen-plus"
 ```
 

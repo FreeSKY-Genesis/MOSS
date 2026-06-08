@@ -116,7 +116,7 @@ tools:
 
 每个策略都有 `enabled`、`contextual`、`policy_path`、`epsilon`、`min_count_before_explore`、`default_arm` 和 `arms`。`explore_policy_order` 控制单轮允许哪个策略探索；高风险任务不会探索。
 
-`models.yaml` 的 `model_policies` 定义 `model` 策略的模型档位。未配置字段继承 `llm` 默认值。
+`models.yaml` 的 `model_policies` 定义 `model` 策略的模型档位。未配置字段继承当前 `llm.provider` 对应的 provider 配置。
 
 对话轮次日志会记录每个策略决策的 `algorithm` 和 `propensity`。这是参考工业上下文 Bandit 的做法，便于后续做离线回放评估。
 
@@ -126,6 +126,7 @@ tools:
 
 | 配置 | 作用 | 说明 |
 | --- | --- | --- |
+| `qwen` | Qwen OpenAI 兼容服务提供方 | 默认主链路 provider；模型名、采样参数、token 上限和超时都放在此块，不放在 `llm` 块。 |
 | `openai` | OpenAI Responses API 服务提供方 | 当前默认 `base_url` 为用户提供的 OpenAI-compatible 代理地址；`disable_response_storage: true` 时请求体发送 `store: false`。 |
 | `local` / `ollama` / `llama_cpp` | 本地 OpenAI-compatible `chat/completions` 服务 | Python 进程不直接加载权重，只连接本地推理服务；`api_key_env` 可为空。 |
 | `edge_models` | 端侧模型产物登记表 | 只记录预训练量化模型、后训练 adapter 的元数据和路径，不提交模型文件。 |

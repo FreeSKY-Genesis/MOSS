@@ -22,10 +22,13 @@
 ```yaml
 llm:
   provider: "openai"
-  model: "gpt-5.5"
 
 openai:
   base_url: "http://38.165.40.237:8080/v1"
+  model: "gpt-5.5"
+  temperature: 0.3
+  max_tokens: 1024
+  timeout_sec: 60
   reasoning_effort: "xhigh"
   disable_response_storage: true
 ```
@@ -42,6 +45,7 @@ OpenAI 服务提供方默认发送：
 
 ```yaml
 openai:
+  model: "gpt-5.5"
   reasoning_effort: "xhigh"
   text_verbosity: "low"
   disable_response_storage: true
@@ -56,7 +60,12 @@ openai:
 ```yaml
 llm:
   provider: "qwen"
+
+qwen:
   model: "qwen-plus"
+  temperature: 0.3
+  max_tokens: 1024
+  timeout_sec: 60
 ```
 
 `.env` 中需要配置：
@@ -72,12 +81,15 @@ DASHSCOPE_API_KEY=替换为你的_dashscope_api_key
 ```yaml
 llm:
   provider: "local"
-  model: "llama3.2:3b"
 
 local:
   base_url: "http://127.0.0.1:11434"
   api_key_env: ""
   chat_endpoint: "/v1/chat/completions"
+  model: "llama3.2:3b"
+  temperature: 0.2
+  max_tokens: 512
+  timeout_sec: 60
 ```
 
 Ollama 和 llama.cpp 也有独立配置块：
@@ -117,16 +129,20 @@ data/exports/post_training/post_training_manifest.json
 `configs/models.yaml`：
 
 - `llm.provider`
-- `llm.model`
-- `llm.temperature`
-- `llm.max_tokens`
-- `llm.timeout_sec`
 - `qwen.base_url`
 - `qwen.api_key_env`
 - `qwen.chat_endpoint`
+- `qwen.model`
+- `qwen.temperature`
+- `qwen.max_tokens`
+- `qwen.timeout_sec`
 - `openai.base_url`
 - `openai.api_key_env`
 - `openai.responses_endpoint`
+- `openai.model`
+- `openai.temperature`
+- `openai.max_tokens`
+- `openai.timeout_sec`
 - `openai.reasoning_effort`
 - `openai.text_verbosity`
 - `openai.disable_response_storage`

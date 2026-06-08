@@ -10,8 +10,8 @@ from moss.llm.router import LLMRouter
 def test_router_initialization_does_not_require_api_key():
     router = LLMRouter(
         {
-            "llm": {"provider": "openai", "model": "gpt-5.5"},
-            "openai": {"api_key_env": "MISSING_OPENAI_KEY"},
+            "llm": {"provider": "openai"},
+            "openai": {"api_key_env": "MISSING_OPENAI_KEY", "model": "gpt-5.5"},
         }
     )
 
@@ -105,16 +105,27 @@ def test_models_config_openai_uses_proxy_responses_defaults():
     assert config["openai"]["disable_response_storage"] is True
 
 
+def test_models_config_llm_only_selects_provider():
+    config_path = Path(__file__).resolve().parents[1] / "configs" / "models.yaml"
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+
+    assert config["llm"] == {"provider": "qwen"}
+    assert config["qwen"]["model"] == "qwen-plus"
+    assert config["qwen"]["temperature"] == 0.3
+    assert config["qwen"]["max_tokens"] == 1024
+    assert config["qwen"]["timeout_sec"] == 60
+
+
 def test_router_openai_fallback_base_url_uses_proxy(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     router = LLMRouter(
         {
             "llm": {
                 "provider": "openai",
-                "model": "gpt-5.5",
             },
             "openai": {
                 "api_key_env": "OPENAI_API_KEY",
+                "model": "gpt-5.5",
             },
         }
     )
@@ -137,13 +148,13 @@ def test_router_applies_model_policy_profile():
         {
             "llm": {
                 "provider": "qwen",
-                "model": "qwen-plus",
-                "temperature": 0.3,
-                "max_tokens": 1024,
             },
             "qwen": {
                 "base_url": "https://example.com",
                 "api_key_env": "MISSING_KEY",
+                "model": "qwen-plus",
+                "temperature": 0.3,
+                "max_tokens": 1024,
             },
             "model_policies": {
                 "fast": {
@@ -165,14 +176,14 @@ def test_router_builds_local_chat_completions_client():
         {
             "llm": {
                 "provider": "local",
-                "model": "llama3.2:3b",
-                "temperature": 0.2,
-                "max_tokens": 512,
             },
             "local": {
                 "base_url": "http://127.0.0.1:11434",
                 "api_key_env": "",
                 "chat_endpoint": "/v1/chat/completions",
+                "model": "llama3.2:3b",
+                "temperature": 0.2,
+                "max_tokens": 512,
             },
         }
     )
@@ -181,6 +192,44 @@ def test_router_builds_local_chat_completions_client():
 
     assert client.model == "llama3.2:3b"
     assert client.api_key == ""
+
+
+def test_model_policy_provider_inherits_target_provider_config():
+    router = LLMRouter(
+        {
+            "llm": {
+                "provider": "qwen",
+            },
+            "qwen": {
+                "base_url": "https://qwen.example.test",
+                "api_key_env": "MISSING_KEY",
+                "model": "qwen-plus",
+                "temperature": 0.3,
+                "max_tokens": 1024,
+            },
+            "local": {
+                "base_url": "http://127.0.0.1:11434",
+                "api_key_env": "",
+                "chat_endpoint": "/v1/chat/completions",
+                "model": "llama3.2:3b",
+                "temperature": 0.2,
+                "max_tokens": 512,
+            },
+            "model_policies": {
+                "local": {
+                    "provider": "local",
+                }
+            },
+        }
+    )
+
+    config = router._llm_config_for_policy("local")
+
+    assert config["provider"] == "local"
+    assert config["base_url"] == "http://127.0.0.1:11434"
+    assert config["model"] == "llama3.2:3b"
+    assert config["temperature"] == 0.2
+    assert config["max_tokens"] == 512
 
 
 def test_chat_completions_client_omits_authorization_without_api_key(monkeypatch):
