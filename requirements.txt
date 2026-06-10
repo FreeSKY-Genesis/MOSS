@@ -14,5 +14,5 @@ Pillow>=10.0.0
 pytest
 
 # Agent 编排：LangGraph 负责状态图，langchain-core 提供标准工具包装。
-langgraph>=0.2.60
-langchain-core>=0.3.0
+langgraph>=0.2.60,<1.0
+langchain-core>=0.3.0,<1.0
