@@ -25,6 +25,35 @@ def normalize_wake_text(text: str) -> str:
     return re.sub(r"[^0-9a-z\u4e00-\u9fff]+", "", text.casefold())
 
 
+class WakeSession:
+    def __init__(self, idle_timeout_seconds: int = 300):
+        self.idle_timeout_seconds = max(0, int(idle_timeout_seconds))
+        self.active = False
+
+    @classmethod
+    def from_config(cls, config: Dict[str, Any]) -> "WakeSession":
+        return cls(
+            idle_timeout_seconds=int(
+                config.get("session_idle_timeout_seconds", 300)
+            )
+        )
+
+    def mark_woken(self) -> None:
+        self.active = True
+
+    def mark_idle(self) -> None:
+        self.active = False
+
+    def should_wait_for_wake(self) -> bool:
+        return not self.active
+
+    def listen_wait_seconds(self, default_seconds: int) -> int:
+        if not self.active:
+            return default_seconds
+
+        return self.idle_timeout_seconds
+
+
 class WakeWordGate:
     """
     语音唤醒 gate。
@@ -64,10 +93,17 @@ class WakeWordGate:
     def _is_wake_word(self, command: str) -> bool:
         command = command.strip()
 
-        if self.case_sensitive:
-            return command == self.keyword
+        if not command or not self.keyword:
+            return False
 
-        return command.lower() == self.keyword.lower()
+        if self.case_sensitive:
+            return self.keyword in command
+
+        normalized_keyword = normalize_wake_text(self.keyword)
+        if not normalized_keyword:
+            return False
+
+        return normalized_keyword in normalize_wake_text(command)
 
     def is_wake_text(self, text: str) -> bool:
         normalized_text = normalize_wake_text(text)

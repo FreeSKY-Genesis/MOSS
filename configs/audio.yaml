@@ -27,7 +27,7 @@ vad:
   pre_roll_ms: 300
 
   # 单次最长录音时间
-  max_record_seconds: 20
+  max_record_seconds: 100
 
   # 等待用户开口的最长时间
   max_wait_seconds: 30
@@ -60,6 +60,8 @@ wakeword:
   # voice = 语音唤醒；keyboard 仅保留为显式调试模式。
   mode: "voice"
   keyword: "moss"
+  # 唤醒后保持监听的静默窗口；超过这个时间没检测到语音，下次重新要求唤醒。
+  session_idle_timeout_seconds: 300
   case_sensitive: false
   aliases:
     - "莫斯"

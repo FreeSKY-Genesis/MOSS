@@ -99,7 +99,7 @@ def test_models_config_openai_uses_proxy_responses_defaults():
     config_path = Path(__file__).resolve().parents[1] / "configs" / "models.yaml"
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
 
-    assert config["openai"]["base_url"] == "http://38.165.40.237:8080/v1"
+    assert config["openai"]["base_url"] == "http://38.14.254.166:8080/v1"
     assert config["openai"]["model"] == "gpt-5.5"
     assert config["openai"]["reasoning_effort"] == "xhigh"
     assert config["openai"]["disable_response_storage"] is True

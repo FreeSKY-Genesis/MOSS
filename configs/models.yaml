@@ -1,6 +1,6 @@
 llm:
   # 可选：qwen / openai / chatgpt / local / ollama / llama_cpp / chat_completions
-  provider: "openai"
+  provider: "qwen"
 
 qwen:
   base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1"

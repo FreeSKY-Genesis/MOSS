@@ -30,7 +30,7 @@ class EnergyVAD:
     min_speech_ms: int = 180
     silence_ms: int = 900
     pre_roll_ms: int = 300
-    max_record_seconds: int = 20
+    max_record_seconds: int = 100
     max_wait_seconds: int = 30
 
     @classmethod
@@ -41,7 +41,7 @@ class EnergyVAD:
             min_speech_ms=int(config.get("min_speech_ms", 180)),
             silence_ms=int(config.get("silence_ms", 900)),
             pre_roll_ms=int(config.get("pre_roll_ms", 300)),
-            max_record_seconds=int(config.get("max_record_seconds", 20)),
+            max_record_seconds=int(config.get("max_record_seconds", 100)),
             max_wait_seconds=int(config.get("max_wait_seconds", 30)),
         )
 

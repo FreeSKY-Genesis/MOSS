@@ -1,6 +1,6 @@
 import pytest
 
-from moss.audio.wakeword import WakeWordGate, normalize_wake_text
+from moss.audio.wakeword import WakeSession, WakeWordGate, normalize_wake_text
 
 
 class FakeRecorder:
@@ -36,7 +36,16 @@ def test_wakeword_can_require_case_sensitive_match():
     gate = WakeWordGate({"mode": "keyboard", "keyword": "moss", "case_sensitive": True})
 
     assert gate._is_wake_word("moss")
+    assert gate._is_wake_word("hello moss")
     assert not gate._is_wake_word("MOSS")
+
+
+def test_wakeword_matches_keyboard_phrase_when_keyword_is_in_sentence():
+    gate = WakeWordGate({"mode": "keyboard", "keyword": "moss"})
+
+    assert gate._is_wake_word("你好，moss，帮我看看")
+    assert gate._is_wake_word("M O.S-S!")
+    assert not gate._is_wake_word("你好")
 
 
 def test_wakeword_matches_configured_voice_aliases():
@@ -74,3 +83,20 @@ def test_voice_wake_requires_audio_dependencies(tmp_path):
 
 def test_normalize_wake_text_removes_spaces_and_punctuation():
     assert normalize_wake_text("M O.S-S!") == "moss"
+
+
+def test_wake_session_keeps_listening_until_idle_timeout_expires():
+    session = WakeSession.from_config({"session_idle_timeout_seconds": 300})
+
+    assert session.should_wait_for_wake()
+    assert session.listen_wait_seconds(30) == 30
+
+    session.mark_woken()
+
+    assert not session.should_wait_for_wake()
+    assert session.listen_wait_seconds(30) == 300
+
+    session.mark_idle()
+
+    assert session.should_wait_for_wake()
+    assert session.listen_wait_seconds(30) == 30

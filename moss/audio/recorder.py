@@ -3,8 +3,9 @@ from __future__ import annotations
 import queue
 import time
 from collections import deque
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Union
+from typing import Optional, Union
 
 import numpy as np
 import sounddevice as sd
@@ -12,6 +13,12 @@ import soundfile as sf
 
 from moss.audio.audio_utils import sanitize_audio_array
 from moss.audio.vad import EnergyVAD
+
+
+@dataclass(frozen=True)
+class RecordingResult:
+    path: Path
+    detected_speech: bool
 
 
 class AudioRecorder:
@@ -60,6 +67,18 @@ class AudioRecorder:
         output_path: Union[str, Path],
         vad: EnergyVAD,
     ) -> Path:
+        return self.record_until_silence_with_result(
+            output_path=output_path,
+            vad=vad,
+        ).path
+
+    def record_until_silence_with_result(
+        self,
+        output_path: Union[str, Path],
+        vad: EnergyVAD,
+        max_wait_seconds: Optional[float] = None,
+        max_record_seconds: Optional[float] = None,
+    ) -> RecordingResult:
         """
         VAD 自动录音：
         - 等待用户开口；
@@ -70,6 +89,12 @@ class AudioRecorder:
 
         output_path = Path(output_path)
         output_path.parent.mkdir(parents=True, exist_ok=True)
+        wait_limit = vad.max_wait_seconds if max_wait_seconds is None else max_wait_seconds
+        record_limit = (
+            vad.max_record_seconds
+            if max_record_seconds is None
+            else max_record_seconds
+        )
 
         chunk_samples = int(self.sample_rate * vad.chunk_ms / 1000)
 
@@ -103,11 +128,11 @@ class AudioRecorder:
                 now = time.monotonic()
 
                 if not started:
-                    if now - wait_start > vad.max_wait_seconds:
+                    if now - wait_start > wait_limit:
                         print("[Recorder] 等待超时，没有检测到语音。")
                         break
                 else:
-                    if record_start is not None and now - record_start > vad.max_record_seconds:
+                    if record_start is not None and now - record_start > record_limit:
                         print("[Recorder] 达到最大录音时长，自动结束。")
                         break
 
@@ -165,7 +190,7 @@ class AudioRecorder:
             subtype="PCM_16",
         )
 
-        return output_path
+        return RecordingResult(path=output_path, detected_speech=started)
 
     @staticmethod
     def _normalize_audio(audio: np.ndarray) -> np.ndarray:

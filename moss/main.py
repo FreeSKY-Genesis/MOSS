@@ -8,7 +8,7 @@ from moss.audio.recorder import AudioRecorder
 from moss.audio.stt import STTClient
 from moss.audio.tts import TTSClient
 from moss.audio.vad import EnergyVAD, SpeechInterruptMonitor
-from moss.audio.wakeword import WakeWordGate
+from moss.audio.wakeword import WakeSession, WakeWordGate
 from moss.agent.controller import AgentController
 from moss.core.context import ConversationContext
 from moss.core.fsm import MOSSState, StateMachine
@@ -87,6 +87,7 @@ def run_dev(
     interrupt_vad = EnergyVAD.from_config(audio_cfg["interrupt_vad"])
 
     stt = STTClient(config=audio_cfg["stt"])
+    wake_session = WakeSession.from_config(audio_cfg.get("wakeword", {}))
     wake_gate = WakeWordGate(
         audio_cfg.get("wakeword", {}),
         recorder=recorder,
@@ -130,11 +131,20 @@ def run_dev(
         turn = session.next_turn()
 
         print(f"\n[Turn {turn.turn_id}]")
-        print("请说唤醒词 moss 开始监听。")
 
         try:
-            fsm.set_state(MOSSState.WAITING_WAKE_WORD)
-            should_continue = wake_gate.wait()
+            if wake_session.should_wait_for_wake():
+                print("请说唤醒词 moss 开始监听。")
+                fsm.set_state(MOSSState.WAITING_WAKE_WORD)
+                should_continue = wake_gate.wait()
+                if should_continue:
+                    wake_session.mark_woken()
+            else:
+                print(
+                    "[WakeWord] 已保持唤醒，"
+                    f"{wake_session.idle_timeout_seconds} 秒内可直接说话。"
+                )
+                should_continue = True
         except KeyboardInterrupt:
             print("\n收到 KeyboardInterrupt，MOSS 退出。")
             break
@@ -161,10 +171,21 @@ def run_dev(
 
             elif listen_mode == "vad":
                 print("[Main] VAD 自动录音中...")
-                recorder.record_until_silence(
+                recording = recorder.record_until_silence_with_result(
                     output_path=input_wav,
                     vad=vad,
+                    max_wait_seconds=wake_session.listen_wait_seconds(
+                        vad.max_wait_seconds
+                    ),
                 )
+                if not recording.detected_speech:
+                    wake_session.mark_idle()
+                    print(
+                        "[WakeWord] 长时间没有检测到用户说话，"
+                        "下次需要重新唤醒。"
+                    )
+                    fsm.set_state(MOSSState.IDLE)
+                    continue
 
             else:
                 raise ValueError(f"不支持的 listen_mode: {listen_mode}")

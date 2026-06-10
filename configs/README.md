@@ -60,6 +60,19 @@
 `agent.memory.extractor.write_on_tool_turn` 默认关闭，工具调用回合不会额外写长期记忆。
 默认 `agent.planner.provider=llm` 且 `fallback=none`，行为和工具判断不回退旧关键词规则。
 
+## 音频唤醒和监听配置
+
+`audio.yaml` 中的主 VAD、唤醒 VAD 和打断 VAD 分别控制不同阶段，不应混用：
+
+| 字段 | 说明 | 默认 |
+| --- | --- | --- |
+| `audio.vad.max_record_seconds` | 用户正式说话时单次最长录音时间。 | `100` |
+| `audio.vad.max_wait_seconds` | 未唤醒状态下等待用户开口的默认时间。 | `30` |
+| `audio.wakeword.session_idle_timeout_seconds` | 唤醒后保持已唤醒状态的静默窗口；超过后重新要求唤醒。 | `300` |
+| `audio.wakeword.keyword` | 默认唤醒词；STT 结果句子中包含该词即可唤醒。 | `moss` |
+
+`wakeword_vad` 只用于录制唤醒词短音频；`interrupt_vad` 只用于播放期间打断检测。
+
 ## 会话摘要配置
 
 `dev.runtime.summary` 控制当前 session 的滚动摘要。开启后，主链路或 Agent

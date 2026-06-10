@@ -16,7 +16,8 @@
 - macOS say TTS。
 - pyttsx3_say。
 - pyttsx3_file。
-- 语音说 `moss` 唤醒：短录音 + STT 转写 + 文本匹配。
+- 语音说 `moss` 唤醒：短录音 + STT 转写 + 句内包含式文本匹配。
+- 唤醒后保持 5 分钟静默窗口，窗口内可直接继续说话；超时无语音后重新要求唤醒。
 - 播放期间按回车手动打断。
 
 待验证：
@@ -40,7 +41,7 @@
 
 ```text
 WakeWordGate.wait()
-  -> 录制 wake_wav 并用 STT 匹配 moss
+  -> 录制 wake_wav 并用 STT 判断整句话是否包含 moss 或别名
   -> AudioRecorder.record_to_file() 或 record_until_silence()
   -> STTClient.transcribe()
   -> LLMRouter.chat()
@@ -79,6 +80,7 @@ WakeWordGate.wait()
 - `wakeword_vad.max_record_seconds`
 - `interrupt_vad.threshold`
 - `wakeword.keyword`
+- `wakeword.session_idle_timeout_seconds`
 - `stt.backend`
 - `tts.backend`
 
@@ -110,7 +112,7 @@ WakeWordGate.wait()
 
 ### 语音唤醒限制
 
-当前语音唤醒不是常开低功耗模型，而是复用 VAD 录制短音频，再调用当前 STT 后端转写并匹配 `moss` 及别名。这能先验证“说 moss 后进入主录音”的行为，但会受 STT 延迟、模型加载时间、口音和噪声影响。后续上 Orange Pi 时仍需要接入 openWakeWord 或同类轻量模型。
+当前语音唤醒不是常开低功耗模型，而是复用 VAD 录制短音频，再调用当前 STT 后端转写并判断整句话里是否包含 `moss` 及别名。这能先验证“说 moss 后进入主录音”的行为，但会受 STT 延迟、模型加载时间、口音和噪声影响。唤醒后默认 5 分钟内不重复要求唤醒；如果这段静默窗口内没有检测到语音，下次再重新要求唤醒。后续上 Orange Pi 时仍需要接入 openWakeWord 或同类轻量模型。
 
 ### STT 性能风险
 
