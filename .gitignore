@@ -25,5 +25,7 @@ unused.wav
 *.jpg
 *.jpeg
 *.png
+!docs/assets/
+!docs/assets/*.png
 *.webp
 *.zip
