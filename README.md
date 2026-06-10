@@ -1,4 +1,4 @@
-# MOSS 个人机器人项目
+# MOSS 多模态智能体项目
 
 [![CI](https://github.com/FreeSKY-Genesis/personal-robot/actions/workflows/ci.yml/badge.svg)](https://github.com/FreeSKY-Genesis/personal-robot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -244,3 +244,7 @@ python3 scripts/run_dev.py
 - `data/` 下的运行时数据和导出数据
 
 文档和示例中只能写环境变量名，例如 `DASHSCOPE_API_KEY`、`OPENAI_API_KEY`、`HF_TOKEN`、`VLM_API_KEY`、`BRAVE_SEARCH_API_KEY`。
+
+## 致谢
+
+感谢来自中国科学院大学、华中科技大学、深圳大学和广西民族大学的小伙伴们对 MOSS 项目的支持。本项目由 5 位成员共同推进，感谢大家在系统设计、工程实现、硬件验证和文档完善中的投入。
