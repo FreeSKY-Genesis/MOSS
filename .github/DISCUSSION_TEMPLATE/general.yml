@@ -1,0 +1,25 @@
+title: "[General] "
+labels:
+  - discussion
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请不要粘贴 `.env`、API key、真实音频、图片、日志、SQLite 数据库或 `data/` 下的运行时数据。
+  - type: textarea
+    id: topic
+    attributes:
+      label: 讨论主题
+      description: 说明你想讨论的问题或背景。
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: 上下文
+      description: 可以包含相关文档、模块或命令，但不要包含敏感数据。
+  - type: textarea
+    id: outcome
+    attributes:
+      label: 期望结果
+      description: 希望通过讨论得到什么结论？

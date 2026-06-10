@@ -16,11 +16,12 @@
 10. `self_evolution_design.md`：自我进化边界、奖励、Bandit 和离线偏好学习。
 11. `rl_practice_plan.md`：RL 实践路线、工业参考、Agent/RL 岗位技能映射、端侧模型训练后工作流。
 12. `module_map.md`：代码模块地图和依赖方向。
-13. `development_workflow.md`：开发、测试、配置、文档和交付流程。
-14. `checklists.md`：各阶段验收清单。
-15. `hardware_setup.md`：硬件方案与风险。
-16. `orange_pi_zero3_setup.md`：板端部署准备。
-17. `api_keys_setup.md`：API key 管理规范。
+13. `repository_structure.md`：标准 GitHub/Python 仓库结构和目录职责。
+14. `development_workflow.md`：开发、测试、配置、文档和交付流程。
+15. `checklists.md`：各阶段验收清单。
+16. `hardware_setup.md`：硬件方案与风险。
+17. `orange_pi_zero3_setup.md`：板端部署准备。
+18. `api_keys_setup.md`：API key 管理规范。
 
 ## 按任务阅读
 

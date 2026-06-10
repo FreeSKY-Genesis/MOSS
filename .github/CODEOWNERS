@@ -1,0 +1,14 @@
+# Default ownership for the whole repository.
+* @bytedance
+
+# Project documentation and repository governance.
+/README.md @bytedance
+/PROJECT.md @bytedance
+/docs/ @bytedance
+/.github/ @bytedance
+
+# Runtime package, configuration, scripts, and tests.
+/moss/ @bytedance
+/configs/ @bytedance
+/scripts/ @bytedance
+/tests/ @bytedance

@@ -1,0 +1,65 @@
+name: 功能请求
+description: 提议一个新能力、改进或工程整理任务。
+title: "[Feature] "
+labels:
+  - enhancement
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先确认该请求不把待验证能力描述成已稳定。Orange Pi 部署、systemd 和边缘健康检查当前明确暂缓，除非维护者决定恢复该阶段。
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决的问题
+      description: 当前有什么痛点或缺口？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案
+      description: 说明你希望仓库如何变化。
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      options:
+        - audio
+        - llm
+        - vision
+        - agent
+        - memory
+        - logging
+        - storage
+        - evolve
+        - scripts
+        - configs
+        - docs
+        - tests
+        - github
+        - deploy
+        - unknown
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 验收标准
+      description: 什么条件下可以认为这个请求完成？
+      placeholder: |
+        - 有默认配置
+        - 有单元测试或冒烟检查
+        - 文档更新状态和风险
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: 约束确认
+      options:
+        - label: 不依赖真实硬件、API key、模型下载或网络来通过单元测试。
+        - label: 不提交真实运行数据或密钥。
+        - label: 涉及配置、命令、公共接口或状态变化时同步文档。

@@ -1,0 +1,38 @@
+name: 文档问题
+description: 报告文档过期、状态不准或缺少说明。
+title: "[Docs] "
+labels:
+  - documentation
+body:
+  - type: textarea
+    id: location
+    attributes:
+      label: 文档位置
+      description: 相关文件或章节。
+      placeholder: "例如：docs/project_status.md"
+    validations:
+      required: true
+  - type: textarea
+    id: issue
+    attributes:
+      label: 问题
+      description: 哪些内容不准确、缺失或容易误解？
+    validations:
+      required: true
+  - type: dropdown
+    id: status_kind
+    attributes:
+      label: 状态类型
+      options:
+        - 已实现/待验证/未实现描述不准确
+        - 命令或配置说明过期
+        - 模块职责不清楚
+        - 验收标准缺失
+        - 其它
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 建议修改
+      description: 可选，写出希望如何修正文档。

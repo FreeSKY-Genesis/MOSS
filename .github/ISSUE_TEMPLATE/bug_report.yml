@@ -1,0 +1,92 @@
+name: Bug 报告
+description: 报告可复现的问题或回归。
+title: "[Bug] "
+labels:
+  - bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请不要粘贴 `.env`、API key、真实音频、图片、日志、SQLite 数据库或 `data/` 下的运行时数据。
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题概述
+      description: 简要说明发生了什么。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 写出最小可复现步骤和执行命令。
+      placeholder: |
+        1. 运行 ...
+        2. 配置 ...
+        3. 看到 ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 可以贴脱敏后的错误信息或堆栈。
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      options:
+        - audio
+        - llm
+        - vision
+        - agent
+        - memory
+        - logging
+        - storage
+        - evolve
+        - scripts
+        - configs
+        - docs
+        - tests
+        - unknown
+    validations:
+      required: true
+  - type: checkboxes
+    id: dependencies
+    attributes:
+      label: 是否依赖外部环境
+      options:
+        - label: 涉及真实麦克风、音箱或摄像头。
+        - label: 涉及真实 API key 或模型服务。
+        - label: 涉及网络访问。
+        - label: 可以用纯单元测试复现。
+  - type: input
+    id: python
+    attributes:
+      label: Python 版本
+      placeholder: "例如：Python 3.10.13"
+  - type: input
+    id: os
+    attributes:
+      label: 操作系统
+      placeholder: "例如：macOS 14.x"
+  - type: textarea
+    id: tests
+    attributes:
+      label: 已运行的检查
+      placeholder: |
+        python3 -m pytest -q
+        python3 scripts/init_db.py
+  - type: textarea
+    id: context
+    attributes:
+      label: 其它上下文
+      description: 只提供脱敏信息。

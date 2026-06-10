@@ -1,0 +1,48 @@
+- name: bug
+  color: d73a4a
+  description: 可复现缺陷或行为回归。
+- name: enhancement
+  color: a2eeef
+  description: 新功能或能力改进。
+- name: documentation
+  color: 0075ca
+  description: 文档新增、修正或状态口径调整。
+- name: tests
+  color: 2ea44f
+  description: 测试覆盖、测试修复或验证流程。
+- name: dependencies
+  color: 0366d6
+  description: Python 或 GitHub Actions 依赖更新。
+- name: python
+  color: 3572a5
+  description: Python 运行时、包或测试相关。
+- name: github-actions
+  color: 2088ff
+  description: GitHub Actions workflow 相关。
+- name: audio
+  color: f9d0c4
+  description: 录音、播放、VAD、STT、TTS 或唤醒。
+- name: vision
+  color: c5def5
+  description: 摄像头、图像预处理、VLM 或视觉触发。
+- name: agent
+  color: bfd4f2
+  description: Agent 规划、执行、工具或运行时。
+- name: memory
+  color: d4c5f9
+  description: 短期记忆、长期事实、偏好记忆或摘要。
+- name: evolve
+  color: fbca04
+  description: 奖励、Bandit、策略或偏好数据导出。
+- name: security
+  color: ee0701
+  description: 安全、隐私、密钥或敏感数据问题。
+- name: needs-triage
+  color: ededed
+  description: 尚未分流或确认优先级。
+- name: blocked
+  color: b60205
+  description: 需要外部输入、硬件、密钥或上游修复。
+- name: discussion
+  color: d876e3
+  description: 讨论、方案权衡或问题澄清。
