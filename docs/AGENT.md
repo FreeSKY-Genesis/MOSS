@@ -6,7 +6,7 @@
 - 明确区分已实现、待验证、未实现。
 - 不写空泛口号，尽量写职责、流程、接口、风险、验收标准。
 - 当代码状态变化时，同步更新文档。
-- 当计划变更时，同步更新 `PROJECT.md`、`docs/roadmap.md` 和相关模块 README。
+- 当计划变更时，同步更新 `docs/project_overview.md`、`docs/roadmap.md` 和相关模块 README。
 
 ## 不允许
 

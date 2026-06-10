@@ -4,14 +4,11 @@ MOSS 项目文件树（当前工程状态）
 
 顶层文件
 - README.md
-- PROJECT.md
 - AGENTS.md
-- AGENT.md
 - pyproject.toml
 - requirements.txt
 - .env.example
 - .gitignore
-- code_tree.txt
 
 configs/
 ├── AGENT.md
@@ -216,19 +213,29 @@ tests/
 
 docs/
 ├── AGENT.md
+├── CHANGELOG.md
+├── CODE_OF_CONDUCT.md
+├── CONTRIBUTING.md
+├── README.md
+├── SECURITY.md
+├── SUPPORT.md
 ├── agent_design.md
+├── agent_engineering_workflows.md
 ├── agent_topology.md
 ├── api_keys_setup.md
 ├── architecture.md
+├── assets/
 ├── audio_pipeline.md
 ├── checklists.md
+├── code_tree.txt
 ├── development_workflow.md
 ├── hardware_setup.md
 ├── module_map.md
 ├── orange_pi_zero3_setup.md
 ├── project_handoff_overview.md
+├── project_overview.md
 ├── project_status.md
-├── README.md
+├── repository_structure.md
 ├── rl_practice_plan.md
 ├── roadmap.md
 ├── self_evolution_design.md
@@ -261,7 +268,8 @@ data/（运行时目录，只展示目录骨架，不列真实缓存/日志/数�
 
 运行时数据说明
 - data/ 为运行时目录，包含缓存、日志、SQLite、记忆、策略表和导出数据；默认不提交真实数据。
-- docs.zip、unused.wav、.DS_Store、__pycache__/、.pytest_cache/ 等本地临时产物不属于源码。
+- docs/project_overview.md 保存项目总图，docs/code_tree.txt 保存当前文件树摘要。
+- docs.zip、unused.wav、.DS_Store、__pycache__/、.pytest_cache/ 等本地临时产物不属于源码，也不应上传。
 
 当前关键入口
 - 开发主链路：python3 scripts/run_dev.py

@@ -7,7 +7,7 @@ MOSS 当前是早期个人机器人原型，不是稳定产品。提问或报错
 请先阅读：
 
 - `../README.md`
-- `../PROJECT.md`
+- `project_overview.md`
 - `project_status.md`
 - `development_workflow.md`
 - 相关模块目录下的 `README.md`

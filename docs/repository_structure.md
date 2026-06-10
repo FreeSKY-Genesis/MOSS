@@ -21,9 +21,7 @@
 ├── .gitattributes           # Git 文本/二进制文件处理规则
 ├── .gitignore               # 忽略本地密钥、缓存、日志和运行时数据
 ├── AGENTS.md                # AI Coding Agent 仓库入口规则
-├── AGENT.md                 # 兼容旧工具的单数入口规则
 ├── LICENSE                  # 开源许可证
-├── PROJECT.md               # 项目总图
 ├── README.md                # 项目首页
 ├── pyproject.toml           # Python 项目元数据和 pytest 配置
 └── requirements.txt         # Python 依赖
@@ -83,7 +81,8 @@ GitHub 技术上不强制要求仓库必须包含某个文件；一个空仓库�
 
 根目录保留仓库入口、项目元数据和运行入口：
 
-- `README.md`、`PROJECT.md`：让新读者理解项目目标和状态。
+- `README.md`：让新读者理解项目目标和状态。
+- `AGENTS.md`：AI Coding Agent 仓库入口规则。根目录不再保留旧版单数 `AGENT.md`。
 - `LICENSE`：许可证。
 - `.gitignore`、`.gitattributes`、`.editorconfig`：仓库行为和格式约定。
 - `pyproject.toml`、`requirements.txt`：Python 项目配置和依赖入口。

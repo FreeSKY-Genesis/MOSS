@@ -8,7 +8,7 @@
 
 1. `../AGENTS.md`：仓库级开发边界和安全要求。
 2. `../README.md`：项目定位、当前状态和常用命令。
-3. `../PROJECT.md`：项目总图和近期优先级。
+3. `project_overview.md`：项目总图和近期优先级。
 4. `project_status.md`：已实现、待验证、未实现能力清单。
 5. 你要修改目录中最接近的 `AGENT.md` 和 `README.md`。
 

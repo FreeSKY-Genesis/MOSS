@@ -81,7 +81,7 @@
 任何能力状态变化，都要同步文档。例如视觉从“未实现”变成“待验证”，必须更新：
 
 - `README.md`
-- `PROJECT.md`
+- `docs/project_overview.md`
 - `docs/project_status.md`
 - `docs/roadmap.md`
 - `docs/vision_pipeline.md`
@@ -105,7 +105,7 @@
 1. 更新 `docs/project_status.md`，确认已实现、待验证、未实现边界。
 2. 更新 `docs/module_map.md` 和 `moss/README.md`，让新增子包可发现。
 3. 更新 `scripts/README.md`、`configs/README.md`、`tests/README.md`。
-4. 重建 `code_tree.txt`，但只展示 `data/` 目录骨架，不列真实缓存、日志、图片、音频或数据库文件。
+4. 重建 `docs/code_tree.txt`，但只展示 `data/` 目录骨架，不列真实缓存、日志、图片、音频或数据库文件。
 5. 检查 `.gitignore` 是否覆盖新产生的运行时产物。
 6. 运行相关测试和 `python3 -m pytest -q`。
 

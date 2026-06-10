@@ -90,10 +90,10 @@
 
 ## 项目文件整理验收
 
-- `code_tree.txt` 和真实源码结构一致。
+- `docs/code_tree.txt` 和真实源码结构一致。
 - `docs/README.md` 推荐阅读顺序包含新增系统文档。
 - `docs/module_map.md` 包含新增 Python 子包。
-- 根 `README.md`、`PROJECT.md`、`docs/project_status.md` 对能力状态描述一致。
+- 根 `README.md`、`docs/project_overview.md`、`docs/project_status.md` 对能力状态描述一致。
 - `scripts/README.md` 包含新增脚本的读写路径和依赖说明。
 - `configs/README.md` 包含新增配置项。
 - `tests/README.md` 包含新增测试覆盖点。
