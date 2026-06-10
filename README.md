@@ -1,5 +1,10 @@
 # MOSS 个人机器人项目
 
+[![CI](https://github.com/FreeSKY-Genesis/personal-robot/actions/workflows/ci.yml/badge.svg)](https://github.com/FreeSKY-Genesis/personal-robot/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/downloads/)
+[![Status: Prototype](https://img.shields.io/badge/status-prototype-orange.svg)](docs/project_status.md)
+
 MOSS 是一个 Python 3.10+ 桌面/边缘多模态 Agent（智能体）原型，目标硬件路线是 Orange Pi Zero 3 + USB 麦克风 + USB 摄像头 + 小音箱。当前阶段先在 Mac 端把完整链路跑顺，再迁移到 Orange Pi。
 
 MOSS 的目标不是把大模型硬塞进小板子，而是把 Orange Pi Zero 3 做成稳定的边缘运行时：端侧负责唤醒、VAD、音视频采集、播放、本地缓存、日志和轻量策略选择；云端或局域网服务负责 STT、LLM、VLM、TTS 等高成本推理。
@@ -154,6 +159,23 @@ python3 scripts/run_dev.py
 8. `docs/agent_topology.md`：多个 Agent 节点之间的调用关系和 LangGraph 图。
 9. `docs/self_evolution_design.md`：策略级自我进化设计。
 10. 各目录下的 `README.md` 和 `AGENT.md`：具体模块职责和开发规则。
+
+## GitHub 项目治理
+
+仓库已包含 GitHub 协作所需的基础文件和模板：
+
+| 项目 | 文件 | 说明 |
+| --- | --- | --- |
+| 许可证 | [`LICENSE`](LICENSE) | MIT License。 |
+| CI | [`.github/workflows/ci.yml`](.github/workflows/ci.yml) | Pull request 和 `main`/`master` push 时运行 Python 3.10/3.11 测试。 |
+| 贡献指南 | [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) | 开发原则、验证命令和 PR 要求。 |
+| 安全策略 | [`docs/SECURITY.md`](docs/SECURITY.md) | 密钥、运行时数据、音视频和模型服务安全边界。 |
+| 行为准则 | [`docs/CODE_OF_CONDUCT.md`](docs/CODE_OF_CONDUCT.md) | 协作行为和处理方式。 |
+| 支持说明 | [`docs/SUPPORT.md`](docs/SUPPORT.md) | 支持范围和问题反馈路径。 |
+| PR 模板 | [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) | PR 检查清单。 |
+| Issue 模板 | [`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/) | bug、功能、文档和配置问题模板。 |
+| 代码所有者 | [`.github/CODEOWNERS`](.github/CODEOWNERS) | GitHub review ownership 配置。 |
+| 依赖更新 | [`.github/dependabot.yml`](.github/dependabot.yml) | GitHub Actions 和 pip 依赖更新配置。 |
 
 ## 配置要点
 
