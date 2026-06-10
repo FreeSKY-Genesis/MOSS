@@ -22,18 +22,25 @@
 16. `hardware_setup.md`：硬件方案与风险。
 17. `orange_pi_zero3_setup.md`：板端部署准备。
 18. `api_keys_setup.md`：API key 管理规范。
+19. `CONTRIBUTING.md`：贡献流程。
+20. `SECURITY.md`：安全问题报告和敏感数据规则。
+21. `SUPPORT.md`：获取帮助的方式和边界。
+22. `CODE_OF_CONDUCT.md`：行为准则。
+23. `CHANGELOG.md`：变更记录。
 
 ## 按任务阅读
 
 | 任务 | 推荐文档 |
 | --- | --- |
-| 了解当前真实状态 | `project_status.md`、`module_map.md`、`PROJECT.md` |
-| 跑主语音链路 | `audio_pipeline.md`、根目录 `README.md`、`configs/README.md` |
+| 了解当前真实状态 | `project_status.md`、`module_map.md`、`../PROJECT.md` |
+| 跑主语音链路 | `audio_pipeline.md`、`../README.md`、`../configs/README.md` |
 | 改 Agent / ReAct / 工具 | `agent_design.md`、`agent_engineering_workflows.md`、`agent_topology.md`、`moss/agent/README.md` |
 | 改 RL / 奖励 / 策略 | `self_evolution_design.md`、`rl_practice_plan.md`、`moss/evolve/README.md` |
 | 改外部工具 / 工具确认 / 记忆覆盖 | `agent_engineering_workflows.md`、`moss/agent/tools/README.md`、`moss/memory/README.md` |
 | 改本地/端侧模型 | `architecture.md`、`rl_practice_plan.md`、`moss/llm/README.md`、`configs/README.md` |
 | 做板端迁移准备 | `orange_pi_zero3_setup.md`、`hardware_setup.md` |
+| 参与贡献或提 PR | `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`SECURITY.md` |
+| 获取帮助或报告问题 | `SUPPORT.md`、`SECURITY.md` |
 
 ## 文档维护原则
 

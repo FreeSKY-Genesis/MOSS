@@ -6,10 +6,10 @@ MOSS 当前是早期个人机器人原型，不是稳定产品。提问或报错
 
 请先阅读：
 
-- `README.md`
-- `PROJECT.md`
-- `docs/project_status.md`
-- `docs/development_workflow.md`
+- `../README.md`
+- `../PROJECT.md`
+- `project_status.md`
+- `development_workflow.md`
 - 相关模块目录下的 `README.md`
 
 然后运行不依赖硬件和 API key 的基础检查：

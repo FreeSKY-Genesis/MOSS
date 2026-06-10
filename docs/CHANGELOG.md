@@ -1,6 +1,6 @@
 # 变更日志
 
-本文档记录面向仓库使用者的重要变化。当前项目处于早期阶段，功能状态仍以 `README.md`、`PROJECT.md` 和 `docs/project_status.md` 为准。
+本文档记录面向仓库使用者的重要变化。当前项目处于早期阶段，功能状态仍以 `../README.md`、`../PROJECT.md` 和 `project_status.md` 为准。
 
 ## Unreleased
 

@@ -22,14 +22,9 @@
 ├── .gitignore               # 忽略本地密钥、缓存、日志和运行时数据
 ├── AGENTS.md                # AI Coding Agent 仓库入口规则
 ├── AGENT.md                 # 兼容旧工具的单数入口规则
-├── CHANGELOG.md             # 变更日志
-├── CODE_OF_CONDUCT.md       # 行为准则
-├── CONTRIBUTING.md          # 贡献指南
 ├── LICENSE                  # 开源许可证
 ├── PROJECT.md               # 项目总图
 ├── README.md                # 项目首页
-├── SECURITY.md              # 安全策略
-├── SUPPORT.md               # 支持说明
 ├── pyproject.toml           # Python 项目元数据和 pytest 配置
 └── requirements.txt         # Python 依赖
 ```
@@ -44,13 +39,13 @@ GitHub 技术上不强制要求仓库必须包含某个文件；一个空仓库�
 - `LICENSE`：许可证。
 - `.gitignore`：忽略本地密钥、缓存、构建产物和运行时数据。
 
-### 社区健康文件
+### 协作说明文档
 
-- `CONTRIBUTING.md`：贡献流程。
-- `CODE_OF_CONDUCT.md`：行为准则。
-- `SECURITY.md`：安全问题报告和敏感数据规则。
-- `SUPPORT.md`：获取帮助的方式和边界。
-- `CHANGELOG.md`：变更记录。
+- `docs/CONTRIBUTING.md`：贡献流程。
+- `docs/CODE_OF_CONDUCT.md`：行为准则。
+- `docs/SECURITY.md`：安全问题报告和敏感数据规则。
+- `docs/SUPPORT.md`：获取帮助的方式和边界。
+- `docs/CHANGELOG.md`：变更记录。
 
 ### 仓库行为配置
 
@@ -86,12 +81,10 @@ GitHub 技术上不强制要求仓库必须包含某个文件；一个空仓库�
 
 ## 根目录应该放什么
 
-根目录保留仓库入口和社区健康文件：
+根目录保留仓库入口、项目元数据和运行入口：
 
 - `README.md`、`PROJECT.md`：让新读者理解项目目标和状态。
 - `LICENSE`：许可证。
-- `CONTRIBUTING.md`、`SECURITY.md`、`SUPPORT.md`、`CODE_OF_CONDUCT.md`：标准 GitHub 仓库协作文档。
-- `CHANGELOG.md`：面向用户和贡献者的变化记录。
 - `.gitignore`、`.gitattributes`、`.editorconfig`：仓库行为和格式约定。
 - `pyproject.toml`、`requirements.txt`：Python 项目配置和依赖入口。
 
@@ -101,7 +94,7 @@ GitHub 技术上不强制要求仓库必须包含某个文件；一个空仓库�
 - `scripts/` 是薄入口，复杂逻辑应复用 `moss/`。
 - `configs/` 存放可调参数和服务 provider 配置，不写真实密钥。
 - `tests/` 存放自动化测试，不依赖真实硬件、API key、模型下载或网络。
-- `docs/` 存放中文工程文档，必须区分已实现、待验证和未实现。
+- `docs/` 存放中文工程文档和附属协作说明，必须区分已实现、待验证和未实现。
 - `data/` 只保留目录骨架和说明，不提交真实运行数据。
 - `deploy/` 当前只保留边界说明，不新增假部署实现。
 

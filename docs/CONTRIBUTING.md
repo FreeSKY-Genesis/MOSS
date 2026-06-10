@@ -6,10 +6,10 @@
 
 请先阅读：
 
-1. `AGENTS.md`：仓库级开发边界和安全要求。
-2. `README.md`：项目定位、当前状态和常用命令。
-3. `PROJECT.md`：项目总图和近期优先级。
-4. `docs/project_status.md`：已实现、待验证、未实现能力清单。
+1. `../AGENTS.md`：仓库级开发边界和安全要求。
+2. `../README.md`：项目定位、当前状态和常用命令。
+3. `../PROJECT.md`：项目总图和近期优先级。
+4. `project_status.md`：已实现、待验证、未实现能力清单。
 5. 你要修改目录中最接近的 `AGENT.md` 和 `README.md`。
 
 ## 开发原则
@@ -59,9 +59,10 @@ python3 scripts/check_camera.py
 提交 PR 前请确认：
 
 - 已阅读并遵守相关 `AGENT.md`。
+- Commit message 使用 `type: summary` 格式，例如 `docs: add github repository framework`。
 - 没有提交 `.env`、API key、真实音频、图片、日志、SQLite 数据库或 `data/` 运行时数据。
 - 已运行相关测试，或在 PR 中说明未运行原因。
-- 如果修改了配置、命令、公共接口或能力状态，已同步更新 README 或 `docs/`。
+- 如果修改了配置、命令、公共接口或能力状态，已同步更新 `../README.md` 或本目录下相关文档。
 - 文档继续区分“已实现”“待验证”“未实现”。
 
 ## 适合优先贡献的方向
