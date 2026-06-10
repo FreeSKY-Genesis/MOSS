@@ -78,6 +78,7 @@ MOSS 是一个 Python 3.10+ 桌面/边缘多模态 Agent（智能体）原型，
 - 修改前读取相关代码、README、`AGENT.md` 和必要的 `docs/`。
 - 行为变更要补测试。
 - 更新配置、命令、状态或公共接口时同步文档。
+- 如果用户要求提交或推送，commit message 必须使用 `type: summary` 格式，例如 `docs: add github repository framework`。
 - 不引入新依赖或大框架，除非用户明确同意。
 - 不删除失败测试来让套件通过。
 - 不回滚用户已有改动。

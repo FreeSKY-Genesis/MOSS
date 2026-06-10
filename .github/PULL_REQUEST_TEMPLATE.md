@@ -12,6 +12,10 @@
 - [ ] `python3 scripts/init_db.py`
 - [ ] 未运行，原因：
 
+## 提交信息
+
+- [ ] Commit message 符合 `type: summary` 格式，例如 `docs: add github repository framework`。
+
 ## 文档和配置
 
 - [ ] 不涉及文档或配置变化。

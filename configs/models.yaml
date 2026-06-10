@@ -23,7 +23,7 @@ deepseek:
 
 openai:
   # OpenAI Responses API。当前走用户提供的 OpenAI-compatible 代理；密钥只放 .env：OPENAI_API_KEY=...
-  base_url: "http://38.165.40.237:8080/v1"
+  base_url: "http://38.14.254.166:8080/v1"
   api_key_env: "OPENAI_API_KEY"
   responses_endpoint: "/responses"
   model: "gpt-5.5"

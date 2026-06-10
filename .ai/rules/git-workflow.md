@@ -1,10 +1,8 @@
-# Git Workflow Rules
+# Git 工作流规则
 
-This Codex checkout is not a Git repository. `git status --short` failed with "not a git repository". No branch, remote, commit convention, PR template, or CI workflow could be verified from Git metadata.
+本仓库使用 Git 管理，默认主分支为 `main`，远端为 `origin`。Agent 只有在用户明确要求时才创建提交、推送或打开 PR。
 
-Use these rules until the maintainer provides repository-specific Git instructions.
-
-## Default Agent Behavior
+## 默认行为
 
 Always:
 
@@ -21,7 +19,7 @@ Never:
 - Do not commit `.env`, runtime data, audio, images, logs, cache, SQLite DBs, or secrets.
 - Do not rewrite history or rebase without explicit approval.
 
-## Branches
+## 分支
 
 If asked to create a branch, use a focused name:
 
@@ -31,9 +29,9 @@ If asked to create a branch, use a focused name:
 - `test/<short-description>`
 - `chore/<short-description>`
 
-TODO: verify actual branch naming policy when this project is inside its real Git repository.
+除非用户另有要求，不要在同一分支混入无关任务。
 
-## Commits
+## 提交
 
 When commits are requested:
 
@@ -41,8 +39,11 @@ When commits are requested:
 - Include tests/docs in the same commit when they validate the behavior change.
 - Do not mix unrelated refactors with feature or bug-fix commits.
 - Do not commit generated/runtime artifacts unless the project explicitly requires them.
+- Commit message must use `type: summary` format, exactly like `docs: add github repository framework`.
+- `type` 使用小写英文短类型，后面紧跟英文冒号和一个空格。
+- `summary` 用简短英文或拼音/英文混合描述，不使用句号结尾。
 
-Suggested commit prefixes:
+Allowed commit types:
 
 - `feat:`
 - `fix:`
@@ -50,10 +51,20 @@ Suggested commit prefixes:
 - `test:`
 - `chore:`
 - `refactor:`
+- `ci:`
+- `build:`
+- `perf:`
+- `style:`
+- `revert:`
 
-TODO: verify whether the project uses Conventional Commits.
+Examples:
 
-## PR Checklist
+- `docs: update git workflow rules`
+- `fix: handle missing audio config`
+- `test: cover memory overwrite behavior`
+- `ci: add python test workflow`
+
+## PR 检查清单
 
 Before opening or finalizing a PR:
 
@@ -64,9 +75,10 @@ Before opening or finalizing a PR:
 - [ ] Public config/schema/provider/tool protocol changes are called out.
 - [ ] New dependencies were approved and documented.
 - [ ] No real secrets, `.env`, runtime logs, real audio/images, SQLite DBs, or private exports are included.
+- [ ] Commit messages follow `type: summary`.
 - [ ] Placeholder modules are not described as implemented.
 
-## Files Requiring Extra Care
+## 需要额外谨慎的文件
 
 Ask first before changing:
 
@@ -80,7 +92,7 @@ Ask first before changing:
 - `.env.example`
 - Any runtime file under `data/`
 
-## Release and Versioning
+## 发布和版本
 
 Current package metadata:
 
@@ -94,4 +106,4 @@ Rules:
 - Do not create release tags unless explicitly asked.
 - If public runtime behavior or config changes, update docs before suggesting a release.
 
-TODO: verify release process if the project becomes a package or deployed service.
+如果后续项目变成正式包或部署服务，再补 release/tag/publish 规则。
