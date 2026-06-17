@@ -9,7 +9,7 @@ pyttsx3>=2.90
 faster-whisper>=1.0.0
 
 # 摄像头和图片压缩。真实硬件使用 opencv；图片缩放/压缩使用 Pillow。
-opencv-python>=4.9.0
+opencv-python>=4.13.0.92
 Pillow>=10.0.0
 pytest
 
